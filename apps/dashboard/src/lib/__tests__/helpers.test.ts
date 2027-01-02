@@ -3,6 +3,7 @@ import {
   decimalFormat,
   downloadFile,
   formatDate,
+  formatLastUpdated,
   isIsoDate,
   isoToLocalDate,
   isoToLocalInput,
@@ -100,6 +101,15 @@ describe("downloadFile", () => {
   });
 });
 
+describe("formatLastUpdated", () => {
+  const threeDaysAgo = () => new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
+
+  it("writes the elapsed time in the reader's language", () => {
+    expect(formatLastUpdated(threeDaysAgo())).toBe("3 days ago");
+    expect(formatLastUpdated(threeDaysAgo(), "ur")).toMatch(/پہلے$/);
+  });
+});
+
 describe("formatDate", () => {
   it("returns the raw value unchanged for an invalid date string", () => {
     expect(formatDate("not-a-date")).toBe("not-a-date");
@@ -111,10 +121,8 @@ describe("formatDate", () => {
     expect(formatDate("2026-01-05")).toBe("January 5th, 2026");
   });
 
-  it("falls back to English for a locale date-fns ships no translation for", () => {
-    // date-fns has no "ur" locale at all — resolveDateFnsLocale must fall back to enUS
-    // rather than throwing or silently passing an undefined locale to format().
-    expect(formatDate("2026-01-05", "ur")).toBe("January 5th, 2026");
+  it("writes the month in Urdu for an Urdu reader", () => {
+    expect(formatDate("2026-01-05", "ur")).toBe("5 جنوری، 2026");
   });
 
   describe("in a negative-UTC-offset timezone", () => {

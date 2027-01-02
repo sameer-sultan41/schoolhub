@@ -27,6 +27,11 @@ export abstract class BasePage {
     return this.page.getByRole("heading", { level: 1 });
   }
 
+  /** The language switch on pages with no account menu: public, sign-in and portal. */
+  language(name: "English" | "اردو"): Locator {
+    return this.page.getByRole("button", { name, exact: true });
+  }
+
   /** How many pixels the page scrolls sideways; 0 when everything fits. */
   async sidewaysOverflow(): Promise<number> {
     return this.page.evaluate(

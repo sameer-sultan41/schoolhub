@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Card, CardContent } from "@schoolhub/ui";
 
+import { LocaleSwitch } from "@/components/locale-switch";
 import { PlatformLogo } from "@/components/platform-logo";
 import { Paths } from "@/config/paths";
 
@@ -15,7 +16,8 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
-      <div className="order-2 flex items-center justify-center p-8 lg:order-1 lg:p-10">
+      <div className="order-2 flex flex-col items-center justify-center gap-4 p-8 lg:order-1 lg:p-10">
+        <LocaleSwitch />
         <Card className="w-full max-w-[400px]">
           <CardContent className="p-6">{children}</CardContent>
         </Card>

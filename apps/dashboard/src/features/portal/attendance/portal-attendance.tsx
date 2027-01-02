@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Badge, Calendar, Card, CardContent, cn, EmptyState, Skeleton } from "@schoolhub/ui";
-import { endOfMonth, isSameMonth, parseISO, startOfMonth } from "date-fns";
+import { endOfMonth, format, isSameMonth, parseISO, startOfMonth } from "date-fns";
 import { CalendarDays } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -71,6 +71,14 @@ function ChildAttendance({ child }: { child: PortalChild }) {
     () => new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }),
     [locale],
   );
+  const weekdayFormatter = useMemo(
+    () => new Intl.DateTimeFormat(locale, { weekday: "short" }),
+    [locale],
+  );
+  const weekdayLabel = useMemo(
+    () => new Intl.DateTimeFormat(locale, { weekday: "long" }),
+    [locale],
+  );
   const month = picked ?? currentMonth;
 
   const records = useRangeAttendance(studentId, month && { from: month, to: endOfMonth(month) });
@@ -113,6 +121,21 @@ function ChildAttendance({ child }: { child: PortalChild }) {
             classNames={DAY_GRID_CLASSES}
             modifiers={modifiers}
             modifiersClassNames={ATTENDANCE_STATUS_DAY_CLASS}
+            formatters={{
+              formatCaption: (shown) => monthFormatter.format(shown),
+              formatWeekdayName: (day) => weekdayFormatter.format(day),
+            }}
+            lang={locale}
+            labels={{
+              labelNext: () => t("nextMonth"),
+              labelPrevious: () => t("previousMonth"),
+              labelGrid: (shown) => monthFormatter.format(shown),
+              labelWeekday: (day) => weekdayLabel.format(day),
+              labelGridcell: (day, marked) => {
+                const date = formatDate(format(day, "yyyy-MM-dd"), locale);
+                return marked?.today ? t("today", { date }) : date;
+              },
+            }}
           />
           <ul className="flex flex-wrap gap-2" aria-label={t("legend")}>
             {STATUSES.map((status) => (

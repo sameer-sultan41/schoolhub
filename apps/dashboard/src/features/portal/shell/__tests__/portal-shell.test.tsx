@@ -79,6 +79,19 @@ describe("PortalShell", () => {
     expect(options.map((option) => option.textContent)).toEqual(["Ayesha Khan", "Bilal Khan"]);
   });
 
+  it("offers the portal in each language, for a family with no account menu", async () => {
+    mockFetchDashboard.mockResolvedValue(portalDashboard());
+
+    renderWithProviders(<PortalShell>content</PortalShell>);
+
+    const languages = within(await screen.findByRole("group", { name: "Language" }));
+    expect(languages.getByRole("button", { name: "English" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(languages.getByRole("button", { name: "اردو" })).toBeEnabled();
+  });
+
   it("moves to the other child's page when one is picked", async () => {
     mockFetchDashboard.mockResolvedValue(portalDashboard());
     const user = userEvent.setup();
