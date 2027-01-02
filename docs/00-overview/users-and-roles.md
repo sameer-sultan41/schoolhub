@@ -23,7 +23,7 @@
 | Role (slug) | Responsibilities | Primary modules |
 | ----------- | ---------------- | --------------- |
 | School Owner (`school_owner`) | Legal/commercial owner; subscription, top-level settings, all reports; can hold every permission | all |
-| School Administrator (`school_admin`) | Day-to-day operational admin: users, roles, configuration, workflows | school-organization, staff-management, communication |
+| School Administrator (`school_admin`) | Day-to-day operational admin: users, roles, configuration, workflows; covers the register and exam office when needed | school-organization, staff-management, communication, attendance, examinations |
 | Principal (`principal`) | Academic leadership: approvals (results, leave, certificates), oversight dashboards | academics, examinations, attendance, reporting-analytics |
 | Vice Principal (`vice_principal`) | Delegated subset of principal approvals; discipline & timetable oversight | academics, timetable, attendance |
 | Teacher (`teacher`) | Teaching workload: attendance marking, marks entry, lesson content, parent communication | attendance, examinations, academics, communication |

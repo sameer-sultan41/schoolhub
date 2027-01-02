@@ -30,6 +30,7 @@ export { formatDate } from "@/lib/helpers";
 export function toStaffRow(staff: StaffDirectoryRecord): StaffRow {
   return {
     id: staff.id,
+    userId: staff.user_id ?? null,
     name: `${staff.first_name} ${staff.last_name}`,
     designation:
       staff.designation_name ??

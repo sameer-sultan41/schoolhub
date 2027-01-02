@@ -17,14 +17,14 @@ import {
   REFUSAL_KEYS,
 } from "@/features/transport/shared/transport-labels";
 import { enumBadge, enumLabel } from "@/lib/enum-label";
-import type { BulkAssignResult, StudentRecord } from "@/services";
+import type { BulkAssignResult } from "@/services";
 
 export interface BulkAssignResultsProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   results: readonly BulkAssignResult[];
-  /** The students the run was made from, for their names. */
-  students: readonly StudentRecord[];
+  /** The names of the students the run was made from, by id. */
+  names: ReadonlyMap<string, string>;
   /** `undefined` when the viewer cannot read the setting. */
   needsApproval: boolean | undefined;
 }
@@ -34,12 +34,11 @@ export function BulkAssignResults({
   open,
   onOpenChange,
   results,
-  students,
+  names,
   needsApproval,
 }: BulkAssignResultsProps) {
   const t = useTranslations("transport");
   const tCommon = useTranslations("common");
-  const byId = new Map(students.map((student) => [student.id, student]));
   const assigned = results.filter((result) => result.outcome === "assigned").length;
 
   function reason(result: BulkAssignResult): string | null {
@@ -64,7 +63,6 @@ export function BulkAssignResults({
           )}
           <ul aria-label={t("bulk.resultsList")} className="divide-y divide-border">
             {results.map((result) => {
-              const student = byId.get(result.student_id);
               const why = reason(result);
               return (
                 <li
@@ -73,9 +71,7 @@ export function BulkAssignResults({
                 >
                   <div className="min-w-0">
                     <p className="font-medium">
-                      {student
-                        ? `${student.first_name} ${student.last_name}`
-                        : t("bulk.unknownStudent")}
+                      {names.get(result.student_id) ?? t("bulk.unknownStudent")}
                     </p>
                     {why && <p className="text-muted-foreground">{why}</p>}
                   </div>

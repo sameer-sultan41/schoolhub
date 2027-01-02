@@ -14,7 +14,7 @@ through ``StudentAttendance.filter_owned_by_user``.
 **Its write action keeps the guard** (``get_permissions``). A viewset-wide
 exemption covered ``:bulk-mark`` as well, and marking is not a scoped read of
 one child's row — it writes a whole section's register. §4 grants
-`attendance.student-attendance.mark` to `teacher`/`class_teacher` only, so a
+`attendance.student-attendance.mark` to staff roles only, so a
 restricted principal holding it is already a misconfiguration; the point is that
 it should not also be an escalation. `register.may_mark_register` cannot close
 this on its own: it returns early for `RecordScope.ALL`/`CAMPUS`, which is
@@ -46,7 +46,6 @@ from django.db import transaction
 from django.db.models import prefetch_related_objects
 from django.http import Http404
 from django.shortcuts import get_object_or_404
-from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse, PolymorphicProxySerializer, extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.parsers import MultiPartParser
@@ -389,7 +388,7 @@ class StudentAttendanceViewSet(
         """`GET /student-attendance/my-registers?date=` — from the caller's own staff rows."""
         query = MyRegistersQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
-        on_date = query.validated_data.get("date") or timezone.localdate()
+        on_date = query.validated_data.get("date") or request.tenant.local_date()
         session = _resolve_session(None, on_date=on_date)
 
         entries = attendance_register.my_registers(

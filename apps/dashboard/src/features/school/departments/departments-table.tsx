@@ -168,7 +168,6 @@ export function DepartmentsTable() {
       )}
       {removeTarget && (
         <RemoveRecordDialog
-          open
           onOpenChange={(open) => {
             if (!open) setRemoveTarget(null);
           }}

@@ -58,6 +58,11 @@ viewer's real unread count (`/notifications`), the user menu links to `/account`
 password), and unknown addresses get a not-found page. The sidebar lists only
 entries with a page behind them, and `menu-config.test.ts` fails on one without.
 
+**Chunk 5 (done): vendor branding removed.** The vendor's logo files and the sample artwork
+behind sign-in are gone. `components/platform-logo.tsx` draws the platform's mark and name for the
+sidebar, the phone header and the `(auth)` pages, which parents see too. Replace the mark there
+when SchoolHub has a designed logo.
+
 ## Decisions
 
 - **Port, don't vendor.** [`packages/ui/AGENTS.md`](../packages/ui/AGENTS.md) (formerly root `AGENTS.md` §0d). Metronic's actual Demo1 source lives at

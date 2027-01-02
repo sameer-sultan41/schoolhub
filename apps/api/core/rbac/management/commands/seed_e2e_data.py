@@ -56,6 +56,7 @@ from apps.timetable.models import (
 )
 from core.integrations import crypto
 from core.notifications.permissions import NOTIFICATION_VIEW
+from core.rbac import mfa
 from core.rbac.models import RecordScope, Role, User, UserRole
 from core.rbac.registry import registry
 from core.rbac.seeding import (
@@ -97,6 +98,14 @@ E2E_ADMIN_PASSWORD = os.environ.get("E2E_LIVE_ADMIN_PASSWORD") or "e2e-not-a-rea
 E2E_PLATFORM_OPERATOR_EMAIL = "e2e-platform-operator@schoolhub.test"
 E2E_PLATFORM_TOTP_KEY = b"12345678901234567890"
 E2E_PLATFORM_TOTP_SECRET = base64.b32encode(E2E_PLATFORM_TOTP_KEY).decode()
+
+# An owner only the two-factor journey signs in as: it turns the factor on and off, which would
+# lock any other spec out of a shared login. Every seed turns it off. The staff row is what lets
+# the journey clear a failed attempt through `POST /staff/{id}:reset-mfa`. Mirrored in
+# e2e/src/lib/seed-constants.ts.
+E2E_MFA_OWNER_EMAIL = "e2e-mfa-owner@schoolhub.test"
+E2E_MFA_OWNER_NAME = ("E2E", "Two-Factor Owner")
+E2E_MFA_OWNER_EMPLOYEE_NUMBER = "E2E-MFA-OWNER"
 
 E2E_CAMPUS_CODE = "MAIN"
 E2E_CLASS_NAME = "Grade 1"
@@ -282,15 +291,12 @@ E2E_SCHOOL_ADMIN_PERMISSIONS = [
     "timetable.room.update",
     "timetable.room.delete",
     "timetable.substitution.create",
-    # Attendance (apps/attendance/permissions.py) — the keys that file grants
-    # `school_admin`, and no more. It is in STUDENT_ATTENDANCE_VIEWERS, LEADERSHIP
+    # Attendance (apps/attendance/permissions.py) — a subset of the keys that file
+    # grants `school_admin`. It is in STUDENT_ATTENDANCE_VIEWERS, LEADERSHIP
     # (correction.approve) and REPORT_READERS.
     #
-    # Deliberately NOT `attendance.student-attendance.mark`: §4 grants marking to
-    # `teacher`/`class_teacher` only, and granting it here would let the live lane
-    # assert a permission the module does not actually give this role. The live
-    # marking spec runs as this identity and *does* need it — which is why it is
-    # granted below on the teacher identity instead, not widened here.
+    # Not `attendance.student-attendance.mark`, though the real `school_admin` holds it:
+    # the live marking spec marks as the class teacher below.
     #
     # Deliberately NOT `attendance.leave-request.create` or `.approve` either: §4 grants
     # `create` to `student`/`guardian` only (own scope), and the requester must be the
@@ -386,11 +392,9 @@ E2E_PRINCIPAL_PERMISSIONS = [
     # certificates spec approves as this identity.
     "certificates.certificate.approve",
 ]
-# A `class_teacher` identity, and it exists for one reason: **§4 grants
-# `attendance.student-attendance.mark` to `teacher`/`class_teacher` and to nobody
-# else.** The school-admin fixture above deliberately does not hold it, so the
-# live marking lane needs a real identity that does rather than a widened admin
-# that would let the spec assert a permission the module does not actually grant.
+# A `class_teacher` identity: the live marking lane marks as the role that takes the
+# register day to day, and the school-admin fixture above does not hold
+# `attendance.student-attendance.mark`.
 #
 # `all`-scoped rather than `assigned`, unlike a production class teacher: the
 # live specs build a run-unique section per test (live-attendance-register.ts),
@@ -589,6 +593,15 @@ class Command(BaseCommand):
             first_name="E2E",
             last_name="Admin",
         )
+        mfa_owner = ensure_seed_user(
+            tenant,
+            role,
+            email=E2E_MFA_OWNER_EMAIL,
+            password=E2E_ADMIN_PASSWORD,
+            first_name=E2E_MFA_OWNER_NAME[0],
+            last_name=E2E_MFA_OWNER_NAME[1],
+        )
+        mfa.reset(mfa_owner)
         # A distinct email (not the same one disambiguated by `school`) — lets a live spec
         # log in as a real admin of the *other* tenant to prove cross-tenant isolation
         # against a real second identity, not just a placeholder id under the first
@@ -853,6 +866,14 @@ class Command(BaseCommand):
             self._ensure_portal_modules_enabled(tenant)
             self._ensure_examinations_enabled(tenant)
             self._ensure_teacher_login_staff(tenant, campus, user=teacher_user)
+            self._ensure_teaching_staff(
+                tenant,
+                campus,
+                employee_number=E2E_MFA_OWNER_EMPLOYEE_NUMBER,
+                name=E2E_MFA_OWNER_NAME,
+                phone="+15550000006",
+                user_id=mfa_owner.id,
+            )
             self._ensure_website_enabled(tenant)
             self._ensure_admissions_enabled(tenant)
             self._ensure_certificates_enabled(tenant)
@@ -982,6 +1003,8 @@ class Command(BaseCommand):
         operator.mfa_failed_attempts = 0
         operator.mfa_locked_until = None
         operator.mfa_enabled = True
+        operator.password_failed_attempts = 0
+        operator.password_last_failed_at = None
         operator.save()
         role = Role.objects.get(tenant=None, slug="platform_super_admin", deleted_at__isnull=True)
         UserRole.objects.get_or_create(user=operator, role=role, scope=RecordScope.ALL)

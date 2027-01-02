@@ -161,9 +161,13 @@ describe("usePromotionExecution", () => {
     expect(result.current.report).toEqual(REPORT);
     expect(result.current.isRunning).toBe(false);
     expect(result.current.hasFailed).toBe(false);
-    expect(invalidate).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenCalledTimes(5);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: DETAIL_KEY });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: LIST_KEY });
+    // A graduate has left the active list, and the others have a new class.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["students"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["library"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["transport"] });
     expect(invalidate).not.toHaveBeenCalledWith({ queryKey: BARE_KEY });
   });
 

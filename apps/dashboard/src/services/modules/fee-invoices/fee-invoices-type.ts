@@ -48,3 +48,12 @@ export interface GenerateInvoicesResult {
   issued: number;
   skipped: number;
 }
+
+/** What a run could not bill, from the module that would have charged for it
+ * (`charge_sources.RunWarning`). A new source or code is a plain string here. */
+export interface GenerateInvoicesWarning {
+  source: string;
+  code: string;
+  /** The students it concerns. */
+  count: number;
+}

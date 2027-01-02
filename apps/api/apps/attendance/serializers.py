@@ -59,21 +59,21 @@ def _fk(model, **kwargs) -> serializers.PrimaryKeyRelatedField:
     return serializers.PrimaryKeyRelatedField(queryset=model.objects, **kwargs)
 
 
-# The serializer context key that carries the lock window across one response's rows.
-LOCK_WINDOW_CONTEXT_KEY = "attendance_lock_window_days"
+# The serializer context key that carries `services.unlocked_from()` across one response's rows.
+UNLOCKED_FROM_CONTEXT_KEY = "attendance_unlocked_from"
 
 
 def _effective_lock(context: dict, row: StudentAttendance | StaffAttendance) -> bool:
     """The row's column, or its date past the lock window — what every write path checks.
 
-    The window is read once per response and kept in the root's context, or every
-    row would re-read the tenant's settings.
+    The date is read once per response and kept in the root's context, or every
+    row would re-read the school and its settings.
     """
-    window = context.get(LOCK_WINDOW_CONTEXT_KEY)
-    if window is None:
-        window = services.lock_window_days()
-        context[LOCK_WINDOW_CONTEXT_KEY] = window
-    return bool(row.is_locked or services.is_locked(row.attendance_date, window_days=window))
+    unlocked_from = context.get(UNLOCKED_FROM_CONTEXT_KEY)
+    if unlocked_from is None:
+        unlocked_from = services.unlocked_from()
+        context[UNLOCKED_FROM_CONTEXT_KEY] = unlocked_from
+    return bool(row.is_locked or row.attendance_date < unlocked_from)
 
 
 class StudentAttendanceSerializer(serializers.ModelSerializer):

@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, UserMinus } from "lucide-react";
+import { Pencil, Trash2, UserMinus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@schoolhub/ui";
 
@@ -14,16 +14,20 @@ export function StudentDetailFooter({
   row,
   canUpdate,
   canWithdraw,
+  canDelete,
   isDrawer,
   onEdit,
   onWithdraw,
+  onDelete,
 }: {
   row: StudentRow;
   canUpdate: boolean;
   canWithdraw: boolean;
+  canDelete: boolean;
   isDrawer: boolean;
   onEdit: (id: string) => void;
   onWithdraw: (id: string, name: string) => void;
+  onDelete: (id: string, name: string) => void;
 }) {
   const t = useTranslations("students");
   const tCommon = useTranslations("common");
@@ -58,6 +62,19 @@ export function StudentDetailFooter({
             <UserMinus className="size-4" aria-hidden="true" />
           </Button>
         )}
+        {canDelete && (
+          <Button
+            variant="outline-danger"
+            mode="icon"
+            shape="circle"
+            aria-label={`${tCommon("delete")} ${row.name}`}
+            onClick={() => {
+              onDelete(row.id, row.name);
+            }}
+          >
+            <Trash2 className="size-4" aria-hidden="true" />
+          </Button>
+        )}
       </ResponsiveSheetFooter>
     );
   }
@@ -82,6 +99,16 @@ export function StudentDetailFooter({
           }}
         >
           <UserMinus className="size-4" aria-hidden="true" /> {t("actions.withdraw")}
+        </Button>
+      )}
+      {canDelete && (
+        <Button
+          variant="outline-danger"
+          onClick={() => {
+            onDelete(row.id, row.name);
+          }}
+        >
+          <Trash2 className="size-4" aria-hidden="true" /> {tCommon("delete")}
         </Button>
       )}
     </ResponsiveSheetFooter>

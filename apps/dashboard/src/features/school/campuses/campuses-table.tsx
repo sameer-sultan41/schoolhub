@@ -113,7 +113,6 @@ export function CampusesTable() {
       )}
       {removeTarget && (
         <RemoveRecordDialog
-          open
           onOpenChange={(open) => {
             if (!open) setRemoveTarget(null);
           }}

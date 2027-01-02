@@ -14,6 +14,7 @@ from rest_framework import status
 
 from apps.examinations.models import MarksStatus
 from apps.examinations.tasks import remind_tenant_marks_entry
+from apps.examinations.tests.base import FEATURE
 from apps.examinations.tests.factories import (
     AcademicSessionFactory,
     CampusFactory,
@@ -21,6 +22,7 @@ from apps.examinations.tests.factories import (
     StaffFactory,
     TeacherAllocationFactory,
     UserFactory,
+    disable_feature,
     grant,
 )
 from apps.examinations.tests.test_marks import MARKS
@@ -48,7 +50,7 @@ class MarksViewKeyTests(GridTestCase):
         )
 
     def test_a_view_only_reader_lists_marks_and_progress(self) -> None:
-        """What `principal` and `school_admin` hold: the view key, no entry key."""
+        """What `principal` holds: the view key, no entry key."""
         self.submit()
         for scope in (RecordScope.ALL, RecordScope.CAMPUS):
             with self.subTest(scope=scope):
@@ -263,6 +265,12 @@ class MarksEntryReminderTests(GridTestCase):
             self.former_teacher_user.pk,
             {r.user_id for call in calls for r in call.kwargs["recipients"]},
         )
+
+    def test_a_school_without_the_module_is_not_reminded(self) -> None:
+        self.assertTrue(self.remind())
+        disable_feature(self.tenant, FEATURE)
+
+        self.assertEqual(self.remind(), [])
 
     def test_a_section_with_every_mark_submitted_is_not_reminded(self) -> None:
         self.submit([{**entry, "status": MarksStatus.SUBMITTED} for entry in self.entries()])

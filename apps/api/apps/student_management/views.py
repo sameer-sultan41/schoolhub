@@ -82,6 +82,7 @@ from apps.student_management.services import (
     lock_loaded_student,
     lock_student_for_delete,
     reject_transfer,
+    remove_active_enrollments,
     request_transfer,
     sync_student_portal_accounts,
     update_guardian_link,
@@ -111,6 +112,11 @@ ID_CARDS_JOB = "id-cards.generate"
 WITHDRAWAL_APPROVE = "students.withdrawal.approve"
 # `:invite` on a guardian or a student (ADR-0033).
 PORTAL_INVITE = "students.portal-account.invite"
+_ENROLL_CONFLICTS = OpenApiResponse(
+    description="conflict: the student already has an enrollment in this session, or the roll "
+    f"number is taken in the section. {QUOTA_EXCEEDED_RESPONSE.description} Only a returning "
+    "graduate is counted."
+)
 _INVITE_CONFLICTS = OpenApiResponse(
     description="portal_disabled, email_in_use, not_eligible or already_active"
 )
@@ -271,7 +277,7 @@ class StudentViewSet(TenantModelViewSet):
     @extend_schema(
         summary="Enroll a student into a session/class/section",
         request=EnrollRequestSerializer,
-        responses={200: StudentEnrollmentSerializer},
+        responses={200: StudentEnrollmentSerializer, 409: _ENROLL_CONFLICTS},
     )
     def enroll(self, request, pk=None) -> Response:
         student = self.get_object()
@@ -438,12 +444,13 @@ class StudentViewSet(TenantModelViewSet):
 
     @transaction.atomic
     def perform_destroy(self, instance: Student) -> None:
-        """Soft-delete, then end the memberships and portal accounts that hung on this student."""
+        """Soft-delete, then end the memberships, class place and portal accounts with it."""
         lock_loaded_student(instance)
         # Read again under the lock: the caller's reach to the row may have changed.
         instance = self.get_object()
         lock_student_for_delete(instance)
-        super().perform_destroy(instance)
+        removed = remove_active_enrollments(instance, actor_id=self.request.user.pk)
+        self.soft_delete(instance, audit_after={"removed_enrollment_ids": removed})
         exit_hooks.run_exit_handlers(student_id=instance.pk, actor_id=self.request.user.pk)
         sync_student_portal_accounts(student_id=instance.pk, actor_id=self.request.user.pk)
 
@@ -522,6 +529,15 @@ class GuardianViewSet(
             tenant_id=self.request.tenant.pk,
         )
         record_audit(self.request, "create", serializer.instance, after=serializer.data)
+
+    def perform_update(self, serializer) -> None:
+        """Save over the row as it is now: the save writes every column, and an invitation
+        made since the row was read has set `user_id`."""
+        guardian = Guardian.objects.select_for_update(no_key=True).filter(pk=serializer.instance.pk)
+        guardian.first()
+        # Read again under the lock: the caller's reach to the row may have changed too.
+        serializer.instance = self.get_object()
+        super().perform_update(serializer)
 
     @extend_schema(
         summary="Invite this guardian to the portal at their email on file, or resend",
@@ -1064,6 +1080,8 @@ class IdCardGenerateViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
         },
     )
     def create(self, request, *args, **kwargs) -> Response:
+        from core.audit.services import record_audit
+
         payload = IdCardGenerateRequestSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         # Only students the generate key's roles reach. One outside them is dropped,
@@ -1082,6 +1100,12 @@ class IdCardGenerateViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
             actor_id=request.user.pk,
         )
         enqueue_job(job=job, task=generate_id_cards_task)
+        record_audit(
+            request,
+            "generate",
+            job,
+            after={"job_id": str(job.pk), "student_count": len(job.payload["student_ids"])},
+        )
         return ActionResponse.accepted(str(job.pk), message="ID cards queued.")
 
 

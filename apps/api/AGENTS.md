@@ -26,7 +26,7 @@ core/rbac/         User, Role, Permission, UserRole, permission registry, DRF pe
 core/audit/        append-only audit log + recording services
 core/api/          response envelope, error handler, pagination, throttling, base viewsets
 core/files/        presigned uploads, signed download/display URLs, storage abstraction
-core/documents/    escape-by-default HTML helpers + the WeasyPrint PDF renderer
+core/documents/    escape-by-default HTML helpers, stored images as thumbnails + the WeasyPrint PDF renderer
 core/exports/      exports (CSV, XLSX, PDF) behind the 202 + job lane
 core/imports/      bulk-import file parsing (CSV, XLSX), shared by every importer
 core/jobs/         the job resource for long-running operations (202 + polling)
@@ -40,7 +40,7 @@ apps/<module>/     one app per module doc. Layout: models.py + permissions.py at
                    one package per resource (serializers/viewset/urls/filters/services + tests) —
                    ADR-0010 (docs/decisions/0010-backend-module-layout.md). attendance,
                    examinations and fees_finance are still flat; student_management is
-                   half-migrated. Cross-app rules: ADR-0013.
+                   mostly flat. Cross-app rules: ADR-0013.
 tests/             cross-cutting contract suites: RLS coverage, append-only grants, endpoint and
                    inline permission keys, API contract, cross-app import boundaries (ADR-0013),
                    .env.example drift, every Celery task routed to a queue the workers consume

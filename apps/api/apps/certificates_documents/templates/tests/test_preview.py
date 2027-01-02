@@ -2,31 +2,16 @@
 
 from __future__ import annotations
 
-import contextlib
 import io
-import re
-import zlib
 from unittest import mock
 
 from apps.certificates_documents.models import TemplateStatus
 from apps.certificates_documents.templates.tests.base import UPDATE, VIEW, TemplateAPITestCase
-from core.documents.tests.test_pdf import EMBEDDED_IMAGE, PNG
+from core.documents.tests.test_pdf import ARABIC_FONT, EMBEDDED_IMAGE, PNG, readable
 from core.files.tests.factories import FileFactory
 from core.tenancy.context import tenant_context
 
 PRESIGNER = "apps.certificates_documents.rendering.images.get_presigner"
-ARABIC_FONT = re.compile(rb"Noto-?(?:Nastaliq|Naskh|Kufi|Sans)-?(?:Urdu|Arabic)")
-_STREAM = re.compile(rb"stream\r?\n(.*?)endstream", re.DOTALL)
-
-
-def readable(pdf: bytes) -> bytes:
-    """The PDF with its compressed streams appended: font names are inside one of them."""
-    parts = [pdf]
-    for content in _STREAM.findall(pdf):
-        # A stream that is not deflated is already readable in the raw bytes.
-        with contextlib.suppress(zlib.error):
-            parts.append(zlib.decompressobj().decompress(content))
-    return b"\n".join(parts)
 
 
 class PreviewTests(TemplateAPITestCase):

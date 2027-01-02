@@ -57,3 +57,15 @@ export function createStockItemFormSchema(messages: StockItemFormMessages) {
 
 export const stockItemFormSchema = createStockItemFormSchema(STOCK_ITEM_FORM_MESSAGE_KEYS);
 export type StockItemFormValues = z.infer<typeof stockItemFormSchema>;
+
+/** The opening cost correction's schema. */
+export function createOpeningCostSchema(messages: Record<"required" | "amountInvalid", string>) {
+  return z.object({
+    unit_cost: z
+      .string()
+      .trim()
+      .min(1, messages.required)
+      .refine((value) => value === "" || Regex.MONEY_AMOUNT.test(value), messages.amountInvalid),
+  });
+}
+export type OpeningCostFormValues = z.infer<ReturnType<typeof createOpeningCostSchema>>;

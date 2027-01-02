@@ -28,10 +28,8 @@ import { ATTENDANCE_MESSAGES } from "@/mocks/domains/attendance-register-store";
  *
  * **Two identities, deliberately.** The fixture is built by `liveApiClient` (the
  * seeded school admin, which holds the structure and enrolment keys), but every
- * `:bulk-mark` runs as the seeded class teacher — §4 grants
- * `attendance.student-attendance.mark` to `teacher`/`class_teacher` and to nobody
- * else, and widening the admin fixture to hold it would let this lane assert a
- * permission the module does not actually grant.
+ * `:bulk-mark` runs as the seeded class teacher, the role that takes the register day to
+ * day. The admin fixture does not hold `attendance.student-attendance.mark`.
  *
  * Endpoints covered: `GET /student-attendance`, `POST /student-attendance:bulk-mark`,
  * `GET /student-attendance/register` and `GET /student-attendance/my-registers`. The register

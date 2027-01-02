@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { MapPin, Users } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 
 import { Card, CardContent, Skeleton } from "@schoolhub/ui";
 
+import { isNoCurrentSession } from "@/lib/is-no-current-session";
 import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
 import { QueryErrorMessage } from "@/app/(app)/shell/dashboard/query-error-message";
@@ -53,6 +55,9 @@ function useNow(intervalMs: number): Date {
 }
 
 export function TeamMeeting() {
+  const t = useTranslations("dashboard.nextClass");
+  const tLoad = useTranslations("dashboard.teacherLoad");
+  const tFields = useTranslations("timetable.fields");
   const now = useNow(60_000);
   const date = useMemo(() => toIsoDate(now), [now]);
 
@@ -76,7 +81,11 @@ export function TeamMeeting() {
   if (isError) {
     return (
       <Card className="h-full">
-        <QueryErrorMessage error={error} />
+        {isNoCurrentSession(error) ? (
+          <p className="p-5 text-sm text-muted-foreground">{tLoad("noSessionTitle")}</p>
+        ) : (
+          <QueryErrorMessage error={error} />
+        )}
       </Card>
     );
   }
@@ -97,10 +106,8 @@ export function TeamMeeting() {
     return (
       <Card className="h-full">
         <CardContent className="flex h-full flex-col items-center justify-center gap-1 p-5 text-center lg:p-7.5">
-          <span className="text-mono text-lg font-semibold">No more classes today</span>
-          <span className="text-sm font-normal text-muted-foreground">
-            Nothing left on your timetable for today.
-          </span>
+          <span className="text-mono text-lg font-semibold">{t("noneTitle")}</span>
+          <span className="text-sm font-normal text-muted-foreground">{t("noneDescription")}</span>
         </CardContent>
       </Card>
     );
@@ -111,7 +118,7 @@ export function TeamMeeting() {
       <CardContent className="grow p-5 lg:p-7.5 lg:pt-6">
         <div className="mb-7.5 flex flex-col gap-1">
           <span className="text-mono text-xl font-semibold">
-            {nextSlot.subject_name ?? "Class"}
+            {nextSlot.subject_name ?? tFields("class")}
           </span>
           <span className="text-sm font-semibold text-foreground">
             {timeRange(nextSlot.start_time, nextSlot.end_time)}
@@ -125,7 +132,7 @@ export function TeamMeeting() {
           <div className="flex flex-col gap-5">
             <div className="flex items-center gap-1.5 text-sm font-normal text-foreground">
               <MapPin size={16} className="text-base text-muted-foreground" aria-hidden="true" />
-              Room
+              {tFields("room")}
             </div>
             <div className="pt-1.5 text-sm font-medium text-foreground">
               {nextSlot.room_name ?? "—"}
@@ -134,7 +141,7 @@ export function TeamMeeting() {
           <div className="flex flex-col gap-5">
             <div className="flex items-center gap-1.5 text-sm font-normal text-foreground">
               <Users size={16} className="text-base text-muted-foreground" aria-hidden="true" />
-              Section
+              {tFields("section")}
             </div>
             <div className="pt-1.5 text-sm font-medium text-foreground">
               {nextSlot.section_name}

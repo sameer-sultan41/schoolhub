@@ -12,6 +12,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.inventory_assets.models import StockAdjustment, StockAudit, StockItem, StockItemStatus
+from apps.inventory_assets.stock_adjustments.services import NOBODY_CAN_APPROVE
 from apps.inventory_assets.stock_audits.services import MAX_LINES
 from apps.inventory_assets.tests.base import (
     STOCK_ADJUSTMENTS_URL,
@@ -103,6 +104,7 @@ class StockAuditAccessTests(StockAuditTestCase):
         grant(self.user, *keys, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
 
     def test_each_call_needs_its_own_key(self) -> None:
+        self.adjustment_approver()
         elsewhere = stock_item(self.tenant, quantity=1)
         closing = self.make((stock_item(self.tenant, quantity=1), 1))
         canceling = stock_audit(self.tenant)
@@ -159,6 +161,7 @@ class StockAuditAccessTests(StockAuditTestCase):
 
     def test_an_audit_of_another_campus_is_not_found(self) -> None:
         self.allow_here(*KEYS)
+        self.adjustment_approver()
         here = self.make((self.pens, 9))
         ended = self.make((self.chalk, None), asset_category=asset_category(self.tenant))
         there = stock_audit(self.tenant)
@@ -472,6 +475,7 @@ class CountStockTests(StockAuditTestCase):
         self.assertEqual(entry.after, {"items": [pens | {"counted_quantity": "7.00"}]})
 
     def test_counts_are_refused_after_close(self) -> None:
+        self.adjustment_approver()
         for action, status in (("close", "closed"), ("cancel", "canceled")):
             with self.subTest(action):
                 item = stock_item(self.tenant, quantity=10)
@@ -501,10 +505,13 @@ class CountStockTests(StockAuditTestCase):
 class CloseStockAuditTests(StockAuditTestCase):
     keys = (*KEYS, VIEW_ADJUSTMENTS)
 
+    def setUp(self) -> None:
+        super().setUp()
+        self.approver = self.adjustment_approver()
+
     def as_approver(self) -> None:
-        approver = UserFactory(tenant=self.tenant)
-        grant(approver, DECIDE, VIEW_ADJUSTMENTS)
-        authenticate(self.client, approver)
+        self.allow(VIEW_ADJUSTMENTS, user=self.approver)
+        authenticate(self.client, self.approver)
 
     def test_closing_an_audit_keeps_issues_made_during_the_count(self) -> None:
         row = self.started()
@@ -641,6 +648,28 @@ class CloseStockAuditTests(StockAuditTestCase):
 
         query_count(1)  # Fills the permission and feature caches.
         self.assertEqual(query_count(1), query_count(4))
+
+
+class SoleApproverTests(StockAuditTestCase):
+    """The closer may approve adjustments, but never their own."""
+
+    keys = (*KEYS, DECIDE)
+
+    def test_a_close_with_differences_nobody_else_can_approve_is_refused(self) -> None:
+        row = self.make((self.pens, 8), (self.chalk, 5))
+
+        refused = self.change_audit(row, "close")
+
+        self.assert_says(refused, decided_by=NOBODY_CAN_APPROVE)
+        self.assertEqual(self.stored_audit(row).status, "counting")
+        self.assertEqual(self.adjustments(), [])
+
+        self.adjustment_approver()
+        self.assert_ok(self.change_audit(row, "close"))
+        self.assertEqual(len(self.adjustments()), 1)
+
+    def test_a_close_without_a_difference_needs_no_approver(self) -> None:
+        self.assert_ok(self.change_audit(self.make((self.pens, 10)), "close"))
 
 
 class StockAuditNoticeTests(StockAuditTestCase):

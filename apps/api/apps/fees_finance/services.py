@@ -569,6 +569,38 @@ def _covered_enrollments(*, structure: FeeStructure, session_id) -> list[Student
     return list(enrollments)
 
 
+def enrollments_a_run_can_bill(
+    *, student_ids: Collection[uuid.UUID], session_ids: Collection[uuid.UUID]
+) -> set[tuple[uuid.UUID, uuid.UUID]]:
+    """The (student, session) pairs an invoice run can reach. One query.
+
+    By the rule of `_covered_enrollments`: an active enrollment that an active structure covers.
+    """
+    covering = (
+        FeeStructure.objects.alive()
+        .filter(
+            status=FeeStructureStatus.ACTIVE,
+            academic_session_id=models.OuterRef("academic_session_id"),
+        )
+        .filter(
+            models.Q(school_class__isnull=True)
+            | models.Q(school_class_id=models.OuterRef("school_class_id")),
+            models.Q(campus__isnull=True)
+            | models.Q(campus_id=models.OuterRef("student__campus_id")),
+        )
+    )
+    return set(
+        StudentEnrollment.objects.alive()
+        .filter(
+            models.Exists(covering),
+            status=EnrollmentStatus.ACTIVE,
+            student_id__in=student_ids,
+            academic_session_id__in=session_ids,
+        )
+        .values_list("student_id", "academic_session_id")
+    )
+
+
 def _grants_by_student(
     *, student_ids: Collection[uuid.UUID], session_id: uuid.UUID
 ) -> tuple[dict[uuid.UUID, list[Discount]], dict[uuid.UUID, list[Scholarship]]]:
@@ -804,7 +836,8 @@ def generate_invoices(
 ) -> dict:
     """Bill every active enrollment the structure covers, for one period.
 
-    Returns `{"issued", "skipped", "rows"}`. **Skipping is the normal outcome of
+    Returns `{"issued", "skipped", "rows", "warnings"}`, the warnings being what the charge
+    sources could not bill (`charge_sources.run_warnings`). **Skipping is the normal outcome of
     a re-run**, not an error: the duplicate guard means a student already billed
     for this period is left exactly as they are, so a job retried after a
     partial failure finishes the remainder rather than refusing outright. §7.1
@@ -872,16 +905,14 @@ def generate_invoices(
         covered = [enrollment for enrollment in covered if enrollment.pk in current]
     to_bill = [enrollment for enrollment in covered if enrollment.student_id not in already]
     student_ids = tuple(enrollment.student_id for enrollment in to_bill)
-    charges = _confirmed_charges(
-        ChargeRun(
-            tenant_id=tenant_id,
-            session_id=session.pk,
-            student_ids=student_ids,
-            window=(window_start, window_end),
-            actor_id=actor_id,
-        ),
-        sources,
+    run = ChargeRun(
+        tenant_id=tenant_id,
+        session_id=session.pk,
+        student_ids=student_ids,
+        window=(window_start, window_end),
+        actor_id=actor_id,
     )
+    charges = _confirmed_charges(run, sources)
     inputs = _collect_generation_inputs(
         structure=structure, session_id=session.pk, student_ids=student_ids
     )
@@ -949,7 +980,13 @@ def generate_invoices(
 
     _mark_charges_invoiced(charges=charges, discounted_ids=discounted_ids, actor_id=actor_id)
 
-    return {"issued": len(issued), "skipped": len(covered) - len(to_bill), "rows": issued}
+    everyone = replace(run, student_ids=tuple(enrollment.student_id for enrollment in covered))
+    return {
+        "issued": len(issued),
+        "skipped": len(covered) - len(to_bill),
+        "rows": issued,
+        "warnings": charge_sources.run_warnings(everyone),
+    }
 
 
 # --- Student charges (ADR-0052) --------------------------------------------- #
@@ -2436,6 +2473,8 @@ def apply_settlement_rows(
         # missing voucher.
         try:
             with transaction.atomic():
+                # The invoice first, as every other path locks it: the other order can deadlock.
+                FeeInvoice.objects.select_for_update().get(pk=voucher.fee_invoice_id)
                 # Re-fetched and locked, not the `vouchers` dict's snapshot from
                 # before the loop started: a voucher can go `void` mid-import —
                 # a family settling at the counter while this exact file is
@@ -2528,14 +2567,16 @@ def expire_tenant_vouchers(tenant_id: uuid.UUID) -> int:
     expired voucher still sitting `issued` would be matched by a late settlement
     file and post a payment for an amount the invoice may no longer owe.
     """
-    return (
-        FeeVoucher.objects.alive()
-        .filter(status=VoucherStatus.ISSUED, due_date__lt=timezone.localdate())
-        .update(
-            status=VoucherStatus.EXPIRED,
-            voided_reason="The voucher passed its due date unpaid.",
-            updated_at=timezone.now(),
-        )
+    issued = FeeVoucher.objects.alive().filter(status=VoucherStatus.ISSUED)
+    return expire_lapsed_vouchers(issued, today=timezone.localdate())
+
+
+def expire_lapsed_vouchers(issued: models.QuerySet[FeeVoucher], *, today: datetime.date) -> int:
+    """Mark those of ``issued`` past their date expired. Shared by the sweep and a voucher run."""
+    return issued.filter(due_date__lt=today).update(
+        status=VoucherStatus.EXPIRED,
+        voided_reason="The voucher passed its due date unpaid.",
+        updated_at=timezone.now(),
     )
 
 
@@ -3637,8 +3678,17 @@ def submit_expense(*, expense: Expense, actor_id: uuid.UUID) -> Expense:
     return locked
 
 
+@dataclass(frozen=True)
+class ExpenseDecision:
+    expense: Expense
+    # Read under the lock, before the approver's choice was saved: the audit's "before".
+    recorded_method: str | None
+
+
 @transaction.atomic
-def decide_expense(*, expense: Expense, approve: bool, actor_id: uuid.UUID) -> Expense:
+def decide_expense(
+    *, expense: Expense, approve: bool, actor_id: uuid.UUID, payment_method: str | None = None
+) -> ExpenseDecision:
     """Approve or reject a submitted expense, posting the ledger on approval.
 
     **Neither the creator nor the submitter may decide the expense.** §15 says so, and the
@@ -3650,6 +3700,9 @@ def decide_expense(*, expense: Expense, approve: bool, actor_id: uuid.UUID) -> E
     credit cash or bank. Recognising the cost at approval rather than at payment
     is what makes §13's income-vs-expense report describe the period a school
     committed the money in.
+
+    ``payment_method`` is needed to approve an expense that has none, because it decides
+    which account is credited (ADR-0076). It cannot change one already recorded.
     """
     locked = (
         Expense.objects.select_for_update()
@@ -3670,17 +3723,51 @@ def decide_expense(*, expense: Expense, approve: bool, actor_id: uuid.UUID) -> E
             }
         )
 
-    locked.status = ExpenseStatus.APPROVED if approve else ExpenseStatus.REJECTED
+    recorded_method = locked.payment_method
     locked.approved_by = actor_id
     locked.updated_by = actor_id
-    locked.save(update_fields=["status", "approved_by", "updated_by", "updated_at"])
+    if not approve:
+        locked.status = ExpenseStatus.REJECTED
+        locked.save(update_fields=["status", "approved_by", "updated_by", "updated_at"])
+        return ExpenseDecision(locked, recorded_method)
 
-    if approve:
-        _post_expense_to_ledger(expense=locked, actor_id=actor_id)
-    return locked
+    method = _method_to_post(expense=locked, given=payment_method)
+    locked.status = ExpenseStatus.APPROVED
+    locked.payment_method = method
+    locked.save(
+        update_fields=["status", "payment_method", "approved_by", "updated_by", "updated_at"]
+    )
+    _post_expense_to_ledger(expense=locked, payment_method=method, actor_id=actor_id)
+    return ExpenseDecision(locked, recorded_method)
 
 
-def _post_expense_to_ledger(*, expense: Expense, actor_id: uuid.UUID) -> uuid.UUID:
+def _method_to_post(*, expense: Expense, given: str | None) -> str:
+    """The recorded payment method, or the approver's when none is recorded."""
+    recorded = expense.payment_method
+    if recorded:
+        if given not in (None, recorded):
+            raise DomainRuleViolation(
+                {
+                    "payment_method": (
+                        "This expense already has a payment method. To change it, reject the "
+                        "expense, then send it again from where it was recorded. If it cannot be "
+                        "sent again, as for vehicle maintenance, enter it here by hand."
+                    )
+                }
+            )
+        return recorded
+    if given is None:
+        raise DomainRuleViolation(
+            {"payment_method": "Choose how this expense is paid before approving it."}
+        )
+    if problems := expense_problems(payment_method=given):
+        raise DomainRuleViolation(problems)
+    return given
+
+
+def _post_expense_to_ledger(
+    *, expense: Expense, payment_method: str, actor_id: uuid.UUID
+) -> uuid.UUID:
     """Debit the category's expense account, credit the asset it was paid from.
 
     Tax is posted on the same expense account rather than a separate liability:
@@ -3688,7 +3775,7 @@ def _post_expense_to_ledger(*, expense: Expense, actor_id: uuid.UUID) -> uuid.UU
     account for a school whose jurisdiction may not have one would be a
     guess an auditor has to unpick. Recorded in §20.
     """
-    asset_code = _cash_account_for(expense.payment_method or PaymentMethod.BANK_TRANSFER)
+    asset_code = _cash_account_for(payment_method)
     asset = LedgerAccount.objects.alive().get(code=asset_code)
     gross = quantize_money(expense.amount + expense.tax_amount)
 
@@ -3883,11 +3970,12 @@ def record_module_expense(
     """Record and submit an expense another module incurred (ADR-0046).
 
     Nothing is posted: finance approves it through `decide_expense` like any other, and
-    `actor_id`, as creator and submitter, cannot be the approver. Pass `payment_method`
-    whenever it is known, because approval credits the bank account when it is missing.
+    `actor_id`, as creator and submitter, cannot be the approver. Without a `payment_method`
+    the approver has to choose one (ADR-0076).
 
     A repeat call for the same source returns the live expense, and is refused when the
-    category, an amount or the payment method differs. The ids are checked against the
+    category, an amount or the payment method differs. A call without a method matches
+    any, because the approver may have chosen it since. The ids are checked against the
     tenant; whether the actor may use that campus or file is the calling module's rule.
     """
     if not is_feature_enabled(FEATURE, tenant_id=tenant_id):
@@ -3903,13 +3991,9 @@ def record_module_expense(
         )
         if existing is None:
             return None
-        recorded = (
-            str(existing.expense_category_id),
-            existing.amount,
-            existing.tax_amount,
-            existing.payment_method or None,
-        )
-        if recorded != (str(expense_category_id), amount, tax_amount, payment_method):
+        recorded = (str(existing.expense_category_id), existing.amount, existing.tax_amount)
+        same_method = payment_method in (None, existing.payment_method)
+        if not same_method or recorded != (str(expense_category_id), amount, tax_amount):
             raise DomainRuleViolation(
                 {
                     "source_reference": (
@@ -3990,6 +4074,7 @@ def record_module_expense(
         actor_id=actor_id,
         context={
             "status": expense.status,
+            "payment_method": expense.payment_method,
             "source_module": source_module,
             "source_reference": source_reference,
         },

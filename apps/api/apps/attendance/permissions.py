@@ -44,7 +44,8 @@ ALL_STAFF = (
     "it_admin",
 )
 
-MARKERS = ("teacher", "class_teacher")
+# `school_admin` takes the register when a teacher is away.
+MARKERS = ("teacher", "class_teacher", "school_admin")
 # §9 names this role explicitly — "granted to `it_admin` during migration" —
 # and it is deliberately *not* the marking roles: a teacher marks today, an
 # IT admin migrates a previous system's history once.

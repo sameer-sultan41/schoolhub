@@ -1,13 +1,14 @@
 import { ApiError } from "@schoolhub/api-client";
 import { screen, waitFor, within } from "@testing-library/react";
 
-import { todayIsoDate } from "@/lib/helpers";
+import { todayInZone } from "@/lib/school-day";
 import {
   staffAttendancePage,
   staffRecord,
 } from "@/services/modules/staff-attendance/__tests__/staff-attendance-fixtures";
 import { shiftIsoDate } from "@/services/modules/student-attendance/student-attendance-helper";
 import { cursorPages, lastArg, pick } from "@/test-fixtures/list-screen";
+import { atTwoInTheMorningInKarachi, SCHOOL_TODAY } from "@/test-fixtures/school-clock";
 import { setUrl } from "@/test-utils";
 
 import {
@@ -70,6 +71,25 @@ describe("Staff history", () => {
     stubStaffServices();
   });
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("ends its default range on the school's today, not UTC's or the browser's", async () => {
+    atTwoInTheMorningInKarachi();
+    asOwnScopedViewer("school.settings.view");
+    await renderStaff();
+
+    await screen.findByText("October 23rd, 2026");
+    expect(fetchHistory).toHaveBeenCalledTimes(1);
+    expect(lastQuery()).toEqual(
+      expect.objectContaining({
+        dateFrom: shiftIsoDate(SCHOOL_TODAY, -29),
+        dateTo: SCHOOL_TODAY,
+      }),
+    );
+  });
+
   it("gives a viewer without the mark key their history alone, never the register", async () => {
     asOwnScopedViewer();
     await renderStaff();
@@ -89,8 +109,8 @@ describe("Staff history", () => {
       cursor: undefined,
       pageSize: 25,
       ordering: "-attendance_date",
-      dateFrom: shiftIsoDate(todayIsoDate(), -29),
-      dateTo: todayIsoDate(),
+      dateFrom: shiftIsoDate(todayInZone(undefined), -29),
+      dateTo: todayInZone(undefined),
       status: undefined,
     });
   });

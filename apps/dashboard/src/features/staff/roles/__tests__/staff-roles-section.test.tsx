@@ -70,6 +70,7 @@ function renderSection(overrides: Partial<StaffDetailRecord> = {}) {
     employment_status: "active",
     email: "ayesha@example.com",
     login_email: "ayesha@example.com",
+    can_reset_mfa: false,
     ...overrides,
   } as StaffDetailRecord;
   return renderWithClient(<StaffRolesSection staff={staff} name="Ayesha Khan" />);

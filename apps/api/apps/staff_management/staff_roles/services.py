@@ -21,18 +21,25 @@ _ROLE_EVENTS = {
 }
 
 
-def account_for_role_change(staff: Staff) -> User:
-    """The login whose roles may change, active or still invited; refused as `:invite` is."""
+def account_to_manage(staff: Staff, *, no_account: str) -> User:
+    """The login a colleague may change, active or still invited; refused as `:invite` is.
+
+    ``no_account`` is the 422's text for a staff member without one.
+    """
     if staff.employment_status in EXITED_EMPLOYMENT_STATUSES:
         raise Conflict(f"This staff member has already exited ({staff.employment_status}).")
     user = staff_account(staff)
     if user is None:
-        raise DomainRuleViolation(
-            {"non_field": "Send this staff member an invitation before giving them a role."}
-        )
+        raise DomainRuleViolation({"non_field": no_account})
     if is_portal_login(user):
         raise EmailInUse()
     return user
+
+
+def account_for_role_change(staff: Staff) -> User:
+    return account_to_manage(
+        staff, no_account="Send this staff member an invitation before giving them a role."
+    )
 
 
 def assignment_state(assignment: UserRole) -> dict[str, Any]:

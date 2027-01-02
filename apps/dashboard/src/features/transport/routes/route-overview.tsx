@@ -7,6 +7,7 @@ import { Pencil, UserCog } from "lucide-react";
 
 import { Toolbar, ToolbarActions, ToolbarHeading } from "@/app/(app)/shell/toolbar";
 import { DetailFact } from "@/components/detail-fact";
+import { CopyRidersButton } from "@/features/transport/assignments/copy-riders-button";
 import { ManifestDownloadButton } from "@/features/transport/manifest/manifest-download-button";
 import { ReportDelayButton } from "@/features/transport/manifest/report-delay-button";
 import { ROUTE_SHIFT_KEYS } from "@/features/transport/shared/transport-labels";
@@ -25,7 +26,8 @@ import { RouteFormDialog } from "./route-form-dialog";
 import { SeatsTaken } from "./seats-taken";
 
 /** A route's name and status, its vehicle and crew, and whether it can run today. Edit and
- * Allocate need `transport.route.update`. Anyone who may open the route can print its rider lists. */
+ * Allocate need `transport.route.update`. Anyone who may open the route can print its rider lists; copying its
+ * riders to the next session needs `transport.assignment.assign`. */
 export function RouteOverview({ route, canUpdate }: { route: RouteRecord; canUpdate: boolean }) {
   const t = useTranslations("transport");
   const locale = useLocale();
@@ -70,6 +72,7 @@ export function RouteOverview({ route, canUpdate }: { route: RouteRecord; canUpd
           <ManifestDownloadButton key={shift} route={route} shift={shift} />
         ))}
         <ReportDelayButton route={route} shift={tripAt(route, new Date().getHours())} />
+        <CopyRidersButton route={route} />
       </div>
       <Card>
         <CardContent className="p-5">

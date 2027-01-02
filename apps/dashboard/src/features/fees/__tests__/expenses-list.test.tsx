@@ -227,7 +227,7 @@ describe("expenses tab: transitions", () => {
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Approve" }),
     );
     await waitFor(() => {
-      expect(approveExpense).toHaveBeenCalledWith(EXPENSE_ID);
+      expect(approveExpense).toHaveBeenCalledWith(EXPENSE_ID, undefined);
     });
     await waitFor(() => {
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
@@ -237,6 +237,48 @@ describe("expenses tab: transitions", () => {
     await user.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Reject" }),
     );
+    await waitFor(() => {
+      expect(rejectExpense).toHaveBeenCalledWith(EXPENSE_ID);
+    });
+  });
+
+  it("shows how a recorded expense is paid before Approve, with nothing to choose", async () => {
+    const user = await renderTab([VIEW, APPROVE], [expenseRecord({ payment_method: "cheque" })]);
+    await user.click(screen.getByRole("button", { name: ACTIONS.approve }));
+
+    const dialog = within(await screen.findByRole("alertdialog"));
+    expect(dialog.getByText("Paid by: Cheque")).toBeInTheDocument();
+    expect(dialog.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: "Approve" })).toBeEnabled();
+  });
+
+  it("holds Approve until a method is chosen for an expense that has none", async () => {
+    approveExpense.mockResolvedValue(expenseRecord({ status: "approved" }));
+    const user = await renderTab([VIEW, APPROVE], [expenseRecord({ payment_method: null })]);
+    await user.click(screen.getByRole("button", { name: ACTIONS.approve }));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    expect(dialog.getByRole("button", { name: "Approve" })).toBeDisabled();
+
+    await user.click(dialog.getByRole("combobox", { name: "Paid by" }));
+    const options = (await screen.findAllByRole("option")).map((option) => option.textContent);
+    expect(options).toEqual(["Cash", "Cheque", "Bank transfer", "Card"]);
+    await user.click(screen.getByRole("option", { name: "Cash" }));
+    await user.click(dialog.getByRole("button", { name: "Approve" }));
+
+    await waitFor(() => {
+      expect(approveExpense).toHaveBeenCalledWith(EXPENSE_ID, "cash");
+    });
+  });
+
+  it("rejects an expense that has no payment method without asking for one", async () => {
+    rejectExpense.mockResolvedValue(expenseRecord({ status: "rejected" }));
+    const user = await renderTab([VIEW, APPROVE], [expenseRecord({ payment_method: null })]);
+    await user.click(screen.getByRole("button", { name: ACTIONS.reject }));
+    const dialog = within(await screen.findByRole("alertdialog"));
+
+    expect(dialog.queryByRole("combobox")).not.toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Reject" }));
+
     await waitFor(() => {
       expect(rejectExpense).toHaveBeenCalledWith(EXPENSE_ID);
     });

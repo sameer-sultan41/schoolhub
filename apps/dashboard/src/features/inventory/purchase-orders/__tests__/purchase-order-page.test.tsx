@@ -1,10 +1,14 @@
 import { ApiError } from "@schoolhub/api-client";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import type { PermissionKey } from "@schoolhub/types";
 
-import { refusal, staleVersion } from "@/features/inventory/assets/__tests__/assets-support";
+import {
+  refusal,
+  schoolToday,
+  staleVersion,
+} from "@/features/inventory/assets/__tests__/assets-support";
 import { Services, type PurchaseOrderRecord } from "@/services";
 import { onePage } from "@/services/modules/inventory/assets/__tests__/assets-fixtures";
 import {
@@ -235,20 +239,63 @@ describe("the steps that need a yes", () => {
     });
     expect(orders.approvePurchaseOrder).toHaveBeenLastCalledWith(ORDER_ID, ORDER_VERSION);
   });
+});
 
-  it("marks an approved order as ordered", async () => {
+describe("marking an approved order as ordered", () => {
+  async function openDialog() {
     const user = renderPage(orderRecord({ status: "approved" }));
     orders.placePurchaseOrder.mockResolvedValue(orderRecord({ status: "ordered" }));
     await user.click(await screen.findByRole("button", { name: "Mark as ordered" }));
-    await user.click(
-      within(await screen.findByRole("alertdialog")).getByRole("button", {
-        name: "Mark as ordered",
-      }),
-    );
+    const dialog = within(await screen.findByRole("dialog"));
+    const date = dialog.getByLabelText("Order date");
+    await waitFor(() => {
+      expect(date).toHaveValue(schoolToday());
+    });
+    const submit = () => user.click(dialog.getByRole("button", { name: "Mark as ordered" }));
+    return { dialog, date, submit };
+  }
+
+  it("dates it today unless told otherwise", async () => {
+    const { submit } = await openDialog();
+    await submit();
 
     await waitFor(() => {
-      expect(orders.placePurchaseOrder).toHaveBeenCalledWith(ORDER_ID);
+      expect(orders.placePurchaseOrder).toHaveBeenCalledWith(ORDER_ID, {
+        order_date: schoolToday(),
+      });
     });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+  });
+
+  it("takes an earlier day, and refuses a later one before sending it", async () => {
+    const { dialog, date, submit } = await openDialog();
+    fireEvent.change(date, { target: { value: "2099-01-01" } });
+    await submit();
+    expect(await dialog.findByText("This date is in the future.")).toBeInTheDocument();
+    expect(orders.placePurchaseOrder).not.toHaveBeenCalled();
+
+    fireEvent.change(date, { target: { value: "2026-01-10" } });
+    await submit();
+    await waitFor(() => {
+      expect(orders.placePurchaseOrder).toHaveBeenCalledWith(ORDER_ID, {
+        order_date: "2026-01-10",
+      });
+    });
+  });
+
+  it("shows the server's refusals: the date's under it, any other above the form", async () => {
+    const { dialog, date, submit } = await openDialog();
+    orders.placePurchaseOrder
+      .mockRejectedValueOnce(refusal("order_date", "Not on this day."))
+      .mockRejectedValueOnce(refusal("status", "Only an approved order can be placed."));
+    await submit();
+    expect(await dialog.findByText("Not on this day.")).toBeInTheDocument();
+    expect(date).toBeInvalid();
+
+    await submit();
+    expect(await dialog.findByText("Only an approved order can be placed.")).toBeInTheDocument();
   });
 });
 

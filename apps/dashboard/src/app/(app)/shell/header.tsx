@@ -14,13 +14,13 @@ import {
   SheetContent,
   SheetHeader,
   SheetTrigger,
-  toAbsoluteUrl,
   useScrollPosition,
 } from "@schoolhub/ui";
 
 import { Paths } from "@/config/paths";
 
 import { LayoutControls } from "@/components/layout-controls";
+import { PlatformMark } from "@/components/platform-logo";
 
 import { Container } from "@/app/(app)/shell/partials/common/container";
 import { NotificationBell } from "@/app/(app)/shell/partials/topbar/notification-bell";
@@ -65,11 +65,7 @@ export function Header() {
       <Container className="flex items-stretch justify-between lg:gap-4">
         <div className="flex items-center gap-1 gap-2.5 lg:hidden">
           <Link href={Paths.DASHBOARD} className="shrink-0">
-            <img
-              src={toAbsoluteUrl("/media/app/mini-logo.svg")}
-              className="h-[25px] w-full"
-              alt="mini-logo"
-            />
+            <PlatformMark />
           </Link>
           <div className="flex items-center">
             {/* No JS gate here: the parent's `lg:hidden` already shows this only

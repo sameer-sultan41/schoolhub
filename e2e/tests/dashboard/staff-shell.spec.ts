@@ -2,6 +2,9 @@ import { SCHOOL_ADMIN_PERMISSIONS, buildUser } from "@/data/factories";
 import { expect, test } from "@/fixtures";
 import {
   AccountStore,
+  DEFAULT_CREDENTIALS,
+  MFA_APP_CODE,
+  MFA_RECOVERY_CODES,
   PORTAL_IDS,
   buildNotification,
   changePasswordModule,
@@ -48,6 +51,18 @@ test.describe("the staff shell", () => {
     await expect(staffAccountPage.headerButtons.last()).toHaveAccessibleName("Account");
     await expect(page.getByRole("contentinfo")).toContainText("SchoolHub");
     await expect(page.getByText(/keenthemes|metronic/i)).toHaveCount(0);
+  });
+
+  test("the phone header carries the platform's logo", async ({
+    page,
+    dashboardPage,
+    staffAccountPage,
+    signedIn: _signedIn,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await dashboardPage.goto();
+
+    await expect(staffAccountPage.headerLogo).toBeVisible();
   });
 
   test("the bell shows the unread count, opens the inbox, and follows what is read", async ({
@@ -100,6 +115,43 @@ test.describe("the staff shell", () => {
     expect(store.passwordChanges).toEqual([
       { current_password: store.password, new_password: NEW_PASSWORD },
     ]);
+  });
+
+  test("a staff member turns two-step sign-in on from their account page, then off", async ({
+    page,
+    dashboardPage,
+    staffAccountPage: account,
+    signedIn: _signedIn,
+  }) => {
+    await dashboardPage.goto();
+    await dashboardPage.openUserMenu();
+    await account.accountItem.click();
+
+    await account.turnOnTwoStep.click();
+    await account.twoStepPassword.fill(DEFAULT_CREDENTIALS.password);
+    await account.startTwoStep.click();
+    await account.twoStepCode.fill(MFA_APP_CODE);
+    await account.confirmTwoStep.click();
+
+    await expect(account.recoveryCodes).toHaveText([...MFA_RECOVERY_CODES]);
+    await expect(account.finishTwoStep).toBeDisabled();
+    await account.codesSaved.check();
+    await account.finishTwoStep.click();
+    await expect(account.turnOffTwoStep).toBeFocused();
+
+    // The server's own answer, not only what the page remembered.
+    await page.reload();
+    await account.turnOffTwoStep.click();
+    await account.twoStepPassword.fill(DEFAULT_CREDENTIALS.password);
+    await account.twoStepCode.fill("000000");
+    await account.turnOffSubmit.click();
+    await expect(account.turnOffDialog.getByText("That code isn't right")).toBeVisible();
+
+    await account.useRecoveryCode.click();
+    await account.recoveryCode.fill(MFA_RECOVERY_CODES[0]);
+    await account.turnOffSubmit.click();
+    await expect(account.turnOffDialog).toBeHidden();
+    await expect(account.turnOnTwoStep).toBeVisible();
   });
 
   test("an address with no page says so and leads home", async ({

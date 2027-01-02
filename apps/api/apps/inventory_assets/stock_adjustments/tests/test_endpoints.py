@@ -11,6 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.inventory_assets.models import StockAdjustment, StockItemStatus
+from apps.inventory_assets.stock_adjustments.services import NOBODY_CAN_APPROVE
 from apps.inventory_assets.tests.base import STOCK_ADJUSTMENTS_URL, StockTestCase
 from apps.inventory_assets.tests.factories import (
     UserFactory,
@@ -40,6 +41,7 @@ class AdjustmentPermissionTests(StockTestCase):
         return self.decide(stock_adjustment(self.tenant), "reject", decision_note="No")
 
     def test_each_action_needs_its_own_key(self) -> None:
+        self.adjustment_approver()
         item = stock_item(self.tenant, quantity=10)
         row = stock_adjustment(self.tenant, stock_item=item)
         cases = {
@@ -60,6 +62,7 @@ class AdjustmentPermissionTests(StockTestCase):
 
     def test_default_roles(self) -> None:
         """A store keeper requests and cannot approve; an admin or owner is the other way."""
+        self.adjustment_approver()
         item = stock_item(self.tenant, quantity=10)
         cases = (
             ("store_keeper", 200, 201, 403),
@@ -139,6 +142,10 @@ class AdjustmentTestCase(StockTestCase):
 
 
 class RequestTests(AdjustmentTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.adjustment_approver()
+
     def test_a_request_is_recorded_and_moves_nothing(self) -> None:
         response = self.request_adjustment(self.item, "-2.5", kind="write_off", reason="Dried out")
 
@@ -205,6 +212,31 @@ class RequestTests(AdjustmentTestCase):
         for _ in range(2):
             response = self.request_adjustment(inactive, -5)
             self.assertEqual(response.status_code, 201, response.content)
+
+
+class SoleApproverTests(AdjustmentTestCase):
+    """The requester may approve adjustments, but never their own."""
+
+    def test_a_request_nobody_else_can_approve_is_refused(self) -> None:
+        for kind in ("adjustment", "write_off"):
+            with self.subTest(kind):
+                refused = self.request_adjustment(self.item, -1, kind=kind)
+                self.assert_says(refused, decided_by=NOBODY_CAN_APPROVE)
+        self.assertEqual(self.adjustments(), [])
+
+        self.adjustment_approver()
+        self.assertEqual(self.request_adjustment(self.item, -1).status_code, 201)
+
+    def test_an_approver_of_another_campus_does_not_count(self) -> None:
+        approver = UserFactory(tenant=self.tenant)
+        elsewhere = campus(self.tenant)
+        grant(approver, DECIDE, scope=RecordScope.CAMPUS, scope_ref=elsewhere.pk)
+
+        refused = self.request_adjustment(self.item, -1)
+
+        self.assert_says(refused, decided_by=NOBODY_CAN_APPROVE)
+        there = stock_item(self.tenant, campus=elsewhere, quantity=10)
+        self.assertEqual(self.request_adjustment(there, -1).status_code, 201)
 
 
 class DecisionTests(AdjustmentTestCase):

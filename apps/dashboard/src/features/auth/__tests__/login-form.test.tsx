@@ -298,6 +298,36 @@ describe("LoginForm", () => {
     });
   });
 
+  it("says on a 401 that sign-in may be paused, and what ends the pause", async () => {
+    mockLogin.mockRejectedValue(
+      new ApiError({
+        code: "invalid_credentials",
+        message: "Incorrect credentials.",
+        status: 401,
+        url: "/login",
+      }),
+    );
+
+    renderLoginForm();
+    await fillAndSubmit("admin@cityschool.test", "wrong");
+
+    expect(
+      await screen.findByText(/pauses for up to 15 minutes.*reset your password/i),
+    ).toBeVisible();
+  });
+
+  it("does not speak of a pause when the server failed", async () => {
+    mockLogin.mockRejectedValue(
+      new ApiError({ code: "server_error", message: "boom", status: 500, url: "/login" }),
+    );
+
+    renderLoginForm();
+    await fillAndSubmit("admin@cityschool.test", "secret123");
+
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(screen.queryByText(/pauses for up to 15 minutes/i)).not.toBeInTheDocument();
+  });
+
   it("shows a mapped error message for a known error code", async () => {
     mockLogin.mockRejectedValue(
       new ApiError({ code: "server_error", message: "boom", status: 500, url: "/login" }),

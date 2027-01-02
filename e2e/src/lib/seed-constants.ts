@@ -27,11 +27,8 @@ export const E2E_STUDENT_EMAIL = "e2e-student@schoolhub.test";
 
 /**
  * Mirrors seed_e2e_data.py's E2E_CLASS_TEACHER_EMAIL — the only seeded identity
- * holding `attendance.student-attendance.mark`. §4 grants marking to
- * `teacher`/`class_teacher` and to nobody else, so the school-admin fixture
- * deliberately does not have it: a widened admin would let a spec assert a
- * permission the module does not actually grant. Also §7.2's level-1 leave
- * approver.
+ * holding `attendance.student-attendance.mark`, which the school-admin fixture
+ * leaves out. Also §7.2's level-1 leave approver.
  */
 export const E2E_CLASS_TEACHER_EMAIL = "e2e-class-teacher@schoolhub.test";
 
@@ -288,6 +285,13 @@ export const E2E_PLATFORM_OPERATOR_EMAIL = "e2e-platform-operator@schoolhub.test
 
 /** Mirrors seed_e2e_data.py's E2E_PLATFORM_TOTP_KEY: RFC 6238's test key, the raw HMAC key. */
 export const E2E_PLATFORM_TOTP_KEY = "12345678901234567890";
+
+/**
+ * Mirror seed_e2e_data.py's E2E_MFA_OWNER_*: an owner only the two-step sign-in journey signs in
+ * as, and their staff record. Every seed turns their second factor off.
+ */
+export const E2E_MFA_OWNER_EMAIL = "e2e-mfa-owner@schoolhub.test";
+export const E2E_MFA_OWNER_EMPLOYEE_NUMBER = "E2E-MFA-OWNER";
 
 /** Mirrors seed_e2e_data.py's E2E_FRESH_OWNER_EMAIL — the owner of `fresh-school`
  * (E2E_FRESH_TENANT_SLUG), a school seeded with nothing set up, for the onboarding journey. The

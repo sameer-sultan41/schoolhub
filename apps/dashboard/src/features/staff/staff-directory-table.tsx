@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpDown, Filter, Pencil, Search, Trash2, Users, X } from "lucide-react";
+import { ArrowUpDown, Filter, LogOut, Pencil, Search, Trash2, Users, X } from "lucide-react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import { m } from "motion/react";
 import {
   getCoreRowModel,
@@ -47,11 +48,15 @@ import {
   Switch,
 } from "@schoolhub/ui";
 
+import type { AuthenticatedUser } from "@schoolhub/types";
+
 import { ApiError, Services } from "@/services";
 import { hideableColumnIds, useDataGridUrlState } from "@/hooks/use-data-grid-url-state";
 import { usePageClamp } from "@/hooks/use-page-clamp";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { FILTER_ALL } from "@/lib/constants";
 import { formatLastUpdated, getInitials, toOrdering } from "@/lib/helpers";
+import { hasPermission } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-client";
 import { DASHBOARD_DATA_GRID_LABELS } from "@/app/(app)/shell/data-grid-labels";
 import {
@@ -67,6 +72,7 @@ import { statusMeta, toStaffRow } from "@/services/modules/staff/staff-helper";
 import type { StaffRow } from "@/services/modules/staff/staff-type";
 import { StaffFormDialog } from "./staff-form-dialog";
 import { ExitStaffDialog } from "./exit-staff-dialog";
+import { DeleteStaffDialog } from "./delete-staff-dialog";
 import { StaffDetailSheet } from "./staff-detail-sheet";
 
 /**
@@ -84,16 +90,22 @@ import { StaffDetailSheet } from "./staff-detail-sheet";
  * `teams.tsx` — this is the one place with hardcoded English strings.
  */
 
-/** A row's direct Edit and Delete icon buttons. */
+/** A row's direct Edit, Exit and Delete icon buttons. */
 function ActionsCell({
   row,
+  canDelete,
   onEdit,
+  onExit,
   onDelete,
 }: {
   row: Row<StaffRow>;
+  canDelete: boolean;
   onEdit: (id: string) => void;
+  onExit: (id: string, name: string) => void;
   onDelete: (id: string, name: string) => void;
 }) {
+  const t = useTranslations("staff");
+  const tCommon = useTranslations("common");
   return (
     <div className="flex items-center gap-1">
       <Button
@@ -102,7 +114,7 @@ function ActionsCell({
         mode="icon"
         shape="circle"
         size="sm"
-        aria-label={`Edit ${row.original.name}`}
+        aria-label={`${tCommon("edit")} ${row.original.name}`}
         onClick={() => {
           onEdit(row.original.id);
         }}
@@ -115,15 +127,35 @@ function ActionsCell({
         mode="icon"
         shape="circle"
         size="sm"
-        aria-label={`Delete ${row.original.name}`}
+        aria-label={`${t("detail.exit")} ${row.original.name}`}
         onClick={() => {
-          onDelete(row.original.id, row.original.name);
+          onExit(row.original.id, row.original.name);
         }}
       >
-        <Trash2 />
+        <LogOut />
       </Button>
+      {canDelete && (
+        <Button
+          variant="destructive"
+          appearance="light"
+          mode="icon"
+          shape="circle"
+          size="sm"
+          aria-label={`${tCommon("delete")} ${row.original.name}`}
+          onClick={() => {
+            onDelete(row.original.id, row.original.name);
+          }}
+        >
+          <Trash2 />
+        </Button>
+      )}
     </div>
   );
+}
+
+/** Nobody deletes the staff record behind the account they are signed in with. */
+function canDeleteStaff(viewer: AuthenticatedUser | undefined, row: StaffRow): boolean {
+  return hasPermission(viewer, "staff.staff.delete") && row.userId !== viewer?.id;
 }
 
 export function StaffDirectoryTable() {
@@ -135,6 +167,8 @@ export function StaffDirectoryTable() {
     staffIds: string[];
     staffNames: string[];
   } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const { data: currentUser } = useCurrentUser();
   // The row whose detail sheet is open.
   const [detailRow, setDetailRow] = useState<StaffRow | null>(null);
 
@@ -257,21 +291,25 @@ export function StaffDirectoryTable() {
         cell: ({ row }) => (
           <ActionsCell
             row={row}
+            canDelete={canDeleteStaff(currentUser, row.original)}
             onEdit={(id) => {
               setFormDialog({ mode: "edit", staffId: id });
             }}
-            onDelete={(id, name) => {
+            onExit={(id, name) => {
               setExitDialog({ staffIds: [id], staffNames: [name] });
+            }}
+            onDelete={(id, name) => {
+              setDeleteTarget({ id, name });
             }}
           />
         ),
         enableSorting: false,
         enableHiding: false,
-        // 60 fit the old single ⋮ trigger; two side-by-side icon buttons need more room.
-        size: 88,
+        // Room for three side-by-side icon buttons.
+        size: 120,
       },
     ],
-    [],
+    [currentUser],
   );
   const hideableIds = useMemo(() => hideableColumnIds(columns), [columns]);
 
@@ -634,8 +672,22 @@ export function StaffDirectoryTable() {
         staffIds={exitDialog?.staffIds ?? []}
         staffNames={exitDialog?.staffNames}
       />
+      {deleteTarget && (
+        <DeleteStaffDialog
+          onOpenChange={(open) => {
+            if (!open) setDeleteTarget(null);
+          }}
+          onDeleted={() => {
+            // A deleted row must not stay in "Exit selected".
+            setRowSelection(({ [deleteTarget.id]: _deleted, ...rest }) => rest);
+          }}
+          staffId={deleteTarget.id}
+          name={deleteTarget.name}
+        />
+      )}
       <StaffDetailSheet
         row={detailRow}
+        canDelete={detailRow !== null && canDeleteStaff(currentUser, detailRow)}
         onOpenChange={(open) => {
           if (!open) setDetailRow(null);
         }}
@@ -643,9 +695,13 @@ export function StaffDirectoryTable() {
           setDetailRow(null);
           setFormDialog({ mode: "edit", staffId: id });
         }}
-        onDelete={(id, name) => {
+        onExit={(id, name) => {
           setDetailRow(null);
           setExitDialog({ staffIds: [id], staffNames: [name] });
+        }}
+        onDelete={(id, name) => {
+          setDetailRow(null);
+          setDeleteTarget({ id, name });
         }}
       />
     </DataGrid>
