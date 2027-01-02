@@ -380,8 +380,8 @@
   calling a class the API never serves.
 - **Check.** Before editing a viewset, follow the route from `config/api_v1.py` through the
   app's `urls.py` to the class it registers, and edit that one. A test that drives the URL
-  (`self.client.post("/api/v1/...")`), not the class, would have failed. Unrouted copies are
-  listed in `deferred-work.md` until they are deleted or wired.
+  (`self.client.post("/api/v1/...")`), not the class, would have failed. The copies in
+  `student_management` have since been deleted.
 
 ### L41. A regenerated contract updates the fixtures that build its types, in the same commit
 

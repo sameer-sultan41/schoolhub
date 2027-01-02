@@ -26,7 +26,10 @@ from apps.platform_admin.tests.base import make_plan
 from apps.platform_admin.tests.test_lifecycle import owner_of
 from apps.platform_admin.usage import services as usage
 from apps.school_organization.tests.factories import (
+    AcademicSessionFactory,
     CampusFactory,
+    ClassFactory,
+    SectionFactory,
     TenantFactory,
     UserFactory,
     authenticate,
@@ -35,9 +38,15 @@ from apps.school_organization.tests.factories import (
 from apps.staff_management.staff.services.create import create_staff
 from apps.staff_management.staff.services.import_staff import import_staff_row
 from apps.staff_management.tests.factories import StaffFactory
-from apps.student_management.models import Student
+from apps.student_management.models import Student, StudentStatus
 from apps.student_management.services import create_student
-from apps.student_management.tests.factories import StudentFactory, enable_feature
+from apps.student_management.tests.factories import (
+    EmergencyContactFactory,
+    GuardianFactory,
+    StudentFactory,
+    StudentGuardianFactory,
+    enable_feature,
+)
 from core.files.services import create_upload
 from core.files.tests.factories import FileFactory
 from core.imports.tabular import ROW_NUMBER_KEY
@@ -142,6 +151,38 @@ class QuotaRefusalTests(QuotaTestCase):
 
         self.assert_quota_exceeded(response, metric="students", limit=2, usage=2)
         self.assertEqual(self.student_count(), 2)
+
+    def test_enrolling_a_graduate_again_at_limit_is_409(self) -> None:
+        self.students(1)
+        with tenant_context(self.tenant.pk):
+            graduate = StudentFactory(
+                tenant=self.tenant, campus=self.campus, status=StudentStatus.GRADUATED
+            )
+            StudentGuardianFactory(
+                tenant=self.tenant, student=graduate, guardian=GuardianFactory(tenant=self.tenant)
+            )
+            EmergencyContactFactory(tenant=self.tenant, student=graduate)
+            session = AcademicSessionFactory(tenant=self.tenant)
+            school_class = ClassFactory(tenant=self.tenant)
+            section = SectionFactory(
+                tenant=self.tenant, school_class=school_class, campus=self.campus
+            )
+        on_plan(self.tenant, students=1)
+        grant(self.user, "students.enrollment.enroll", "students.student.view")
+
+        response = self.client.post(
+            f"/api/v1/students/{graduate.pk}:enroll",
+            {
+                "academic_session_id": str(session.pk),
+                "class_id": str(school_class.pk),
+                "section_id": str(section.pk),
+                "enrollment_date": str(session.start_date),
+            },
+            format="json",
+        )
+
+        self.assert_quota_exceeded(response, metric="students", limit=1, usage=1)
+        self.assertEqual(self.student_count(), 1)
 
     def test_create_below_limit_succeeds(self) -> None:
         on_plan(self.tenant, students=2)

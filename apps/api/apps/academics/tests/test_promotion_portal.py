@@ -1,8 +1,7 @@
 """Graduation ends a student's portal account (ADR-0033).
 
-Executing a `graduated` decision closes the source enrollment and leaves
-`Student.status` as it is; the closed enrollment is what ends eligibility, and promotions
-calls `student_management.services.close_graduated_portal_accounts` right after closing it.
+Executing a `graduated` decision closes the source enrollment and records the graduation on the
+student; promotions then calls `student_management.services.close_graduated_portal_accounts`.
 """
 
 from __future__ import annotations
@@ -62,9 +61,8 @@ class GraduationPortalTests(PromotionTestCase):
         with tenant_context(self.tenant.id):
             graduate.refresh_from_db()
             enrollment = StudentEnrollment.objects.get(pk=enrollment.pk)
-        # Graduation itself is unchanged: the enrollment closes, the status stays.
         self.assertEqual(enrollment.status, EnrollmentStatus.GRADUATED)
-        self.assertEqual(graduate.status, StudentStatus.ACTIVE)
+        self.assertEqual(graduate.status, StudentStatus.GRADUATED)
         for user in (student_user, guardian_user):
             with self.subTest(user=user.email):
                 user.refresh_from_db()

@@ -19,7 +19,7 @@ from apps.school_organization.tests.factories import (
     SectionFactory,
     TenantFactory,
 )
-from apps.student_management.models import StudentEnrollment, StudentStatus
+from apps.student_management.models import Student, StudentEnrollment, StudentStatus
 from apps.student_management.serializers import (
     EnrollmentHistoryEventSerializer,
     TransferHistoryEventSerializer,
@@ -86,6 +86,30 @@ class EnrollmentTests(StudentManagementAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
         self.assertEqual(response.json()["data"]["status"], "active")
+
+    def test_a_graduate_can_be_enrolled_again_but_no_other_leaver(self) -> None:
+        self.allow("students.enrollment.enroll")
+        self._satisfy_prerequisites()
+
+        for left_as, code, after in (
+            (StudentStatus.WITHDRAWN, 422, StudentStatus.WITHDRAWN),
+            (StudentStatus.TRANSFERRED, 422, StudentStatus.TRANSFERRED),
+            (StudentStatus.GRADUATED, 201, StudentStatus.ACTIVE),
+        ):
+            with self.subTest(left_as):
+                with tenant_context(self.tenant.id):
+                    Student.objects.filter(pk=self.student.pk).update(status=left_as)
+
+                response = self.client.post(
+                    f"/api/v1/students/{self.student.pk}:enroll",
+                    self._enroll_payload(),
+                    format="json",
+                )
+
+                self.assertEqual(response.status_code, code, response.json())
+                with tenant_context(self.tenant.id):
+                    self.student.refresh_from_db()
+                self.assertEqual(self.student.status, after)
 
     def test_enroll_locks_the_student_before_the_section(self) -> None:
         """The order an inter-campus transfer takes them in; the reverse could deadlock with one."""

@@ -112,6 +112,8 @@ Transfers follow the same shape (`requested → approved/rejected → completed`
 
 **Implementation note (as shipped):** no `student_withdrawals` entity exists — withdrawal is a single audited `POST /api/v1/students/{id}:withdraw` (`students.student.withdraw`), not a separate initiate/approve pair. It is blocked while clearance blockers are non-empty; a caller who both passes `waive_clearance` and holds `students.withdrawal.approve` with a record scope reaching that student may override. That one refusal carries `meta.reason` = `clearance_blocked`, so a client can tell it from a refusal a waiver would not change. The default `principal` role holds both keys the waiver needs; `school_admin` cannot waive. Two modules check clearance today. The library blocks on an unreturned book or an unsettled fine, and the message names the books and gives the fines' total. Finance blocks on any issued invoice with a balance, due yet or not, and the message gives the number of invoices and what is still owed; a fine or charge not invoiced yet does not block. A library fine already on an invoice appears in both messages and is one debt. Each check is skipped while its module is switched off. Transport never blocks a withdrawal: its exit step ends every ride and rejects a waiting request. A rider holds nothing that has to come back, so a blocker would only force a waiver for every leaving rider; unpaid transport fees are ordinary fees, for finance's check to cover. Other modules add a check through `apps/student_management/exit_hooks.py` (`register_clearance_check`), and a step that runs when a student leaves through `register_exit_handler`; this module never imports them ([ADR-0045](../decisions/0045-library-fines-and-clearance.md)). An outgoing transfer and a graduation run the exit steps but no clearance check, so an open loan, an unsettled library fine or an unpaid invoice does not stop them. An inter-campus transfer runs neither. `DELETE /api/v1/students/{id}` is refused with 409 while a clearance check finds something, has no waiver, and otherwise runs the exit steps. `:cancel` is not implemented for transfers (only `:approve`/`:reject`/`:complete`), and `incoming` transfers have no defined execution workflow — completing one is a status-only change.
 
+**Graduation (as shipped).** Executing a promotion batch sets a graduate's status to `graduated`, unless they are still enrolled in another session. A graduate is not a current student: they are outside the default directory list, the plan's student count, class rosters, fee runs, transport and library membership, and announcements narrowed by campus or house. Their record, results, certificates, invoices and one-off bills stay reachable. There are two ways back to `active`: reverting the batch ([`academics.md`](academics.md) §16), or enrolling the student again with `:enroll`. Revert is all or nothing, and `:enroll` works only for another session, because a student has one enrolment per session. Both count towards the plan's limit (409 `quota_exceeded`), and neither restores the portal account, library membership or transport that leaving ended. A withdrawn or transferred student still cannot be enrolled again. Migration `0009_graduated_students` set the status for students who had already graduated, judged by their latest enrolment. It leaves out students whose graduation had already been reverted.
+
 ## 8. User Journeys
 
 - **`admission_staff`:** approves an application → handoff screen pre-fills the student form → confirms section (sees live capacity) → student enrolled, guardian portal invite sent — under five minutes.
@@ -290,11 +292,9 @@ pre-existing test coverage gaps (guardian search/list, a single link's retrieve,
 PATCH, and emergency contacts' cross-tenant isolation) plus two more the review rounds surfaced
 (a foreign-tenant guardian link read, and the guardian-link duplicate-conflict response).
 
-The backend's own `emergency_contacts/`, `guardians/`, `student_guardians/` and `transfers/`
-packages exist but are not wired into `urls.py` — a separate, backend-only follow-up. Phase 3's
-own `student_id` filter and `StudentFilterSet` fix went into the real, wired root
-`filters.py`/`views.py`; the unwired `transfers/filters.py` received neither and remains the
-same drift this note already flags.
+The backend serves all of these from the app root's `views.py`, `serializers.py`, `filters.py` and
+`services.py`. The unrouted per-resource copies were deleted; `guardians/` keeps only the shared
+`create_guardian` service.
 
 **Dashboard, Phase 3 (as shipped).** `StudentDetailSheet` gains a fifth tab (labeled "History" —
 `tabs.history`), orchestrating enrollment and transfers together: a current-enrollment card (or
