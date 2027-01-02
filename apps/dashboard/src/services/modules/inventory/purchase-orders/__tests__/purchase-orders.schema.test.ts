@@ -1,6 +1,8 @@
 import {
   createPurchaseOrderFormSchema,
+  createPlaceOrderFormSchema,
   createReceiveFormSchema,
+  PLACE_ORDER_FORM_MESSAGE_KEYS,
   PURCHASE_ORDER_FORM_MESSAGE_KEYS,
   RECEIVE_FORM_MESSAGE_KEYS,
   type PurchaseOrderLineFormValues,
@@ -60,6 +62,25 @@ describe("the order form's schema", () => {
     expect(issues(orderSchema.safeParse({ ...order, lines: [stock, asset, stock] }))).toEqual([
       "lines.2.stock_item_id: listedTwice",
     ]);
+  });
+});
+
+describe("the schema of marking an order as ordered", () => {
+  const TODAY = "2026-12-25";
+
+  it.each([
+    ["a day before today", "2026-12-20", TODAY, []],
+    ["today", TODAY, TODAY, []],
+    ["tomorrow", "2026-12-26", TODAY, ["future"]],
+    ["no date", "", TODAY, ["dateInvalid"]],
+    ["no date while the school's date is unknown", "", undefined, []],
+    ["any day while the school's date is unknown", "2999-01-01", undefined, []],
+  ])("judges %s", (_what, order_date, today, expected) => {
+    const schema = createPlaceOrderFormSchema(PLACE_ORDER_FORM_MESSAGE_KEYS, today);
+
+    const issues = schema.safeParse({ order_date }).error?.issues ?? [];
+
+    expect(issues.map((issue) => issue.message)).toEqual(expected);
   });
 });
 

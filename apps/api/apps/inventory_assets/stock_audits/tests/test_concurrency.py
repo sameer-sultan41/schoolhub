@@ -6,6 +6,7 @@ import uuid
 from decimal import Decimal
 
 from apps.inventory_assets.models import StockAdjustment, StockAudit, StockMovementType
+from apps.inventory_assets.stock_adjustments.services import DECIDE_KEY
 from apps.inventory_assets.stock_audits.services import (
     CREATE_KEY,
     ITEMS_BEING_COUNTED,
@@ -20,7 +21,14 @@ from apps.inventory_assets.stock_audits.services import (
 from apps.inventory_assets.stock_movements.services import post_movement
 from apps.inventory_assets.tests.base import STOCK_AUDITS_URL
 from apps.inventory_assets.tests.concurrency import InventoryConcurrencyTestCase
-from apps.inventory_assets.tests.factories import asset_category, campus, stock_audit, stock_item
+from apps.inventory_assets.tests.factories import (
+    UserFactory,
+    asset_category,
+    campus,
+    grant,
+    stock_audit,
+    stock_item,
+)
 from core.tenancy.context import tenant_atomic
 
 
@@ -32,6 +40,7 @@ class StockAuditConcurrencyTests(InventoryConcurrencyTestCase):
     def setUp(self) -> None:
         super().setUp()
         with tenant_atomic(self.tenant.id):
+            grant(UserFactory(tenant=self.tenant), DECIDE_KEY)  # Or no difference can be closed.
             self.pens = stock_item(self.tenant, campus=campus(self.tenant), quantity=10)
             self.row = stock_audit(self.tenant, lines=[(self.pens, 8)])
         self.url = f"{STOCK_AUDITS_URL}/{self.row.pk}"

@@ -414,6 +414,35 @@ class PlacingTests(ApprovalTestCase):
                 entry = self.audit_entry("order", row)
                 self.assertEqual(set(entry.after), {"status", "order_date", "ordered_at"})
 
+    def test_an_order_entered_late_keeps_the_day_it_was_placed(self) -> None:
+        today = self.tenant.local_date()
+        two_days_ago = today - datetime.timedelta(days=2)
+        for sent, expected in ((str(two_days_ago), two_days_ago), (str(today), today)):
+            with self.subTest(sent):
+                row = self.make(Status.APPROVED)
+
+                data = self.acted(row, "order", order_date=sent)
+
+                self.assertEqual(data["order_date"], sent)
+                self.assertEqual(self.stored_order(row).order_date, expected)
+                self.assertEqual(self.audit_entry("order", row).after["order_date"], sent)
+
+    def test_an_order_cannot_be_placed_in_the_future(self) -> None:
+        # The date is the school's: tomorrow there is refused, also where the server is behind.
+        for zone in ("Pacific/Kiritimati", "Pacific/Niue"):
+            with self.subTest(zone):
+                self.tenant.timezone = zone
+                self.tenant.save(update_fields=["timezone"])
+                today = datetime.datetime.now(ZoneInfo(zone)).date()
+                row = self.make(Status.APPROVED)
+
+                refused = self.act(row, "order", order_date=str(today + datetime.timedelta(days=1)))
+
+                self.assert_says(refused, order_date="This date is in the future.")
+                stored = self.stored_order(row)
+                self.assertEqual((stored.status, stored.order_date), (Status.APPROVED, None))
+                self.acted(row, "order", order_date=str(today))
+
     def test_inactive_supplier_blocks_ordering(self) -> None:
         row = self.make(Status.APPROVED)
         with tenant_context(self.tenant.id):

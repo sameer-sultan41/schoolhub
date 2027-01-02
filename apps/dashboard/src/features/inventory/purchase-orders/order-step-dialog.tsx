@@ -23,12 +23,11 @@ const ORDER_STEPS = {
     Services.purchaseOrders.submitPurchaseOrder(id, updated_at),
   approve: ({ id, updated_at }: PurchaseOrderRecord) =>
     Services.purchaseOrders.approvePurchaseOrder(id, updated_at),
-  order: ({ id }: PurchaseOrderRecord) => Services.purchaseOrders.placePurchaseOrder(id),
 };
 export type OrderStep = keyof typeof ORDER_STEPS;
 
 /** What the order's status has to allow for each step. */
-const STEP_ACTION = { submit: "submit", approve: "decide", order: "order" } as const;
+const STEP_ACTION = { submit: "submit", approve: "decide" } as const;
 
 export function isOrderStep(value: string | null): value is OrderStep {
   return value !== null && value in ORDER_STEPS;
@@ -40,10 +39,10 @@ export interface OrderStepDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-/** Confirms submitting, approving or placing an order. The server's refusal stays on screen;
- * when nobody can approve the order, with a pointer to where approvers are set. Submitting and
- * approving name the version whose total is shown: when the order changed since, nothing happens
- * until the user confirms again under the new total. */
+/** Confirms submitting or approving an order. The server's refusal stays on screen; when nobody can
+ * approve the order, with a pointer to where approvers are set. Both name the version whose total
+ * is shown: when the order changed since, nothing happens until the user confirms again under the
+ * new total. */
 export function OrderStepDialog({ step, order, onOpenChange }: OrderStepDialogProps) {
   const t = useTranslations("inventory.purchaseOrders");
   const tCommon = useTranslations("common");

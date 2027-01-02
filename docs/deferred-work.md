@@ -3255,6 +3255,9 @@ What the module leaves out. The first items were decided in the plan (`docs/supe
   has left is stuck the same way: nothing can be issued to them, and only they could cancel it.
 - **Correcting a purchase receipt.** A receipt cannot be changed or reversed. A wrong quantity is put
   right with a stock adjustment or an asset disposal, and the order keeps the quantity as received.
+- **Correcting an order's date.** Once an order is marked as ordered, no route changes `order_date`. A
+  wrong date stays on the order and the PDF, counts in the procurement report's lead time, and no
+  delivery can be dated before it. An order without a delivery can be canceled and written again.
 - **Removing a supplier invoice.** No route deletes one entered by mistake. It can be corrected while
   finance has no live expense for it, but its order stays as it is and its amount still counts as billed.
 - **A rename behind an open order page.** Renaming a supplier or a stock item does not change the

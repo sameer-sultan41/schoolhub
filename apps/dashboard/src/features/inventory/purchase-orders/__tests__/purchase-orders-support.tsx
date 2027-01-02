@@ -40,6 +40,11 @@ export const PURCHASER: PermissionKey[] = [
 ];
 export const APPROVER: PermissionKey[] = [...ORDER_VIEWER, "inventory.purchase-order.approve"];
 
+const STOCK = [
+  stockItemRecord({ id: STOCK_ITEM_ID, name: "A4 paper", unit: "ream" }),
+  stockItemRecord({ id: OTHER_STOCK_ITEM_ID, name: "Chalk", sku: "CHK-1", unit: "box" }),
+];
+
 export const EXPENSE_CATEGORY = {
   id: EXPENSE_CATEGORY_ID,
   name: "Supplies",
@@ -74,13 +79,11 @@ export function stubOrderReads(permissions: PermissionKey[]) {
   services.purchaseOrders.fetchPurchaseOrder.mockResolvedValue(orderRecord());
   services.purchaseOrders.fetchReceiptPage.mockResolvedValue(onePage([receiptRecord()]));
   services.purchaseOrders.fetchPurchaseOrderMatch.mockResolvedValue(matchRecord());
-  services.stockItems.fetchOrderableStockItems.mockResolvedValue({
-    items: [
-      stockItemRecord({ id: STOCK_ITEM_ID, name: "A4 paper", unit: "ream" }),
-      stockItemRecord({ id: OTHER_STOCK_ITEM_ID, name: "Chalk", unit: "box" }),
-    ],
-    isTruncated: false,
-  });
+  services.stockItems.fetchOrderableStockItems.mockImplementation((_campusId, search) =>
+    Promise.resolve(
+      onePage(STOCK.filter(({ name }) => name.toLowerCase().includes(search.toLowerCase()))),
+    ),
+  );
   services.purchaseInvoices.fetchInvoicePage.mockResolvedValue(onePage([]));
   services.assetCategories.fetchAssetCategories.mockResolvedValue({
     items: [categoryRecord({ id: ASSET_CATEGORY_ID, name: "Computers" })],

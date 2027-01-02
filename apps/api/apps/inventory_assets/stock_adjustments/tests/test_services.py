@@ -24,6 +24,7 @@ from core.tenancy.context import tenant_context
 class RequestAdjustmentTests(StockTestCase):
     def setUp(self) -> None:
         super().setUp()
+        self.adjustment_approver()
         self.item = stock_item(self.tenant, quantity=10)
 
     def call(self, **fields) -> StockAdjustment:

@@ -12088,7 +12088,7 @@ export interface paths {
         put?: never;
         /**
          * Place an approved purchase order
-         * @description `POST /purchase-orders/{id}:order` — sent to the supplier today.
+         * @description `POST /purchase-orders/{id}:order` — sent to the supplier, today unless dated.
          */
         post: operations["purchase_orders_:order_create"];
         delete?: never;
@@ -30987,6 +30987,13 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        PurchaseOrderPlace: {
+            /**
+             * Format: date
+             * @description When the order went to the supplier, never after the school's today; today when left out.
+             */
+            order_date?: string | null;
+        };
         PurchaseOrderReject: {
             /**
              * Format: date-time
@@ -45755,7 +45762,7 @@ export interface operations {
                     "application/json": components["schemas"]["InventoryStockAudit"];
                 };
             };
-            /** @description The audit is not open, or nothing was counted. */
+            /** @description The audit is not open, nothing was counted, or there are differences and nobody else who can approve them. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -52938,7 +52945,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderPlace"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseOrderPlace"];
+                "multipart/form-data": components["schemas"]["PurchaseOrderPlace"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -52948,7 +52961,7 @@ export interface operations {
                     "application/json": components["schemas"]["PurchaseOrder"];
                 };
             };
-            /** @description Not approved, or the supplier is no longer active. */
+            /** @description Not approved, a date in the future, or the supplier is no longer active. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -57759,7 +57772,7 @@ export interface operations {
                     "application/json": components["schemas"]["StockAdjustment"];
                 };
             };
-            /** @description No such item, a change of zero, or a write-off that adds stock. */
+            /** @description No such item, a change of zero, a write-off that adds stock, or nobody else who can approve it. */
             422: {
                 headers: {
                     [name: string]: unknown;
