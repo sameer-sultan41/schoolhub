@@ -22,7 +22,11 @@ from kombu.exceptions import OperationalError
 from rest_framework.exceptions import PermissionDenied
 
 from apps.reporting_analytics import notifications
-from apps.reporting_analytics.catalog.engine import ReportConfig, parse_config, run_report
+from apps.reporting_analytics.catalog.engine import (
+    ReportConfig,
+    parse_stored_config,
+    run_report,
+)
 from apps.reporting_analytics.deliveries.access import Scopes, export_scopes
 from apps.reporting_analytics.exports.services import build_file, file_name
 from apps.reporting_analytics.models import (
@@ -185,7 +189,7 @@ def _access(delivery: ReportDelivery) -> tuple[ReportDefinition, ReportConfig | 
     user, tenant_id = delivery.user, delivery.tenant_id
     try:
         assert_can_run(user=user, tenant_id=tenant_id, definition=definition, mode="view")
-        parse_config(definition, delivery.config, user=user, mode="view")
+        parse_stored_config(definition, delivery.config, user=user, mode="view")
     except PermissionDenied:
         raise DeliveryStopped(ReportDeliveryStatus.SKIPPED, ReportResultReason.NO_ACCESS) from None
     except ModuleDisabled:
@@ -196,7 +200,8 @@ def _access(delivery: ReportDelivery) -> tuple[ReportDefinition, ReportConfig | 
         ) from None
     try:
         assert_can_run(user=user, tenant_id=tenant_id, definition=definition, mode="export")
-        return definition, parse_config(definition, delivery.config, user=user, mode="export")
+        config = parse_stored_config(definition, delivery.config, user=user, mode="export")
+        return definition, config
     except PermissionDenied, DomainRuleViolation:
         return definition, None
 

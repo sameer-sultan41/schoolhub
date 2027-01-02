@@ -4,8 +4,14 @@ import userEvent from "@testing-library/user-event";
 
 import { ScheduleFormDialog } from "@/features/reporting/schedules/schedule-form-dialog";
 import { Services, type ReportScheduleRecord, type SavedReportRecord } from "@/services";
-import { byMethod } from "@/services/modules/reporting/catalog/__tests__/catalog-fixtures";
-import { savedReport } from "@/services/modules/reporting/saved-reports/__tests__/saved-reports-fixtures";
+import {
+  byMethod,
+  outstandingAging,
+} from "@/services/modules/reporting/catalog/__tests__/catalog-fixtures";
+import {
+  oldAgingReport,
+  savedReport,
+} from "@/services/modules/reporting/saved-reports/__tests__/saved-reports-fixtures";
 import {
   AYESHA,
   PRINCIPALS,
@@ -114,11 +120,22 @@ describe("ScheduleFormDialog", () => {
     expect(await screen.findByLabelText("Time at the school (Europe/London)")).toBeInTheDocument();
   });
 
-  it("says that a report with chosen dates sends the same dates every time", () => {
+  it("says that a report with chosen dates sends the same dates every time", async () => {
     const period = { name: "custom", start_date: "2026-11-01", end_date: "2026-11-30" } as const;
     renderForm({ savedReport: savedReport({ config: { filters: {}, period } }) });
 
-    expect(screen.getByText(/This report has fixed dates/)).toBeInTheDocument();
+    expect(await screen.findByText(/This report has fixed dates/)).toBeInTheDocument();
+  });
+
+  it("does not speak of fixed dates for an old aging report, which now shows today", async () => {
+    fetchReport.mockResolvedValue(outstandingAging());
+    renderForm({ savedReport: oldAgingReport() });
+
+    // The files come from the same definition, so it has loaded.
+    await waitFor(() => {
+      expect(screen.getByRole("combobox", { name: "File" })).toHaveTextContent("Choose a file");
+    });
+    expect(screen.queryByText(/This report has fixed dates/)).not.toBeInTheDocument();
   });
 
   it("does not speak of fixed dates for a named period", () => {

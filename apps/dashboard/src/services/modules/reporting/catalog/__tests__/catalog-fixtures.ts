@@ -28,7 +28,7 @@ export function byMethod(overrides: Partial<ReportDefinition> = {}): ReportDefin
   return {
     key: "fees.collection-by-method",
     title: "Fee collection by payment method",
-    description: "Confirmed payments in the period, by payment method.",
+    description: "Payments received and refunds paid out in the period, by payment method.",
     period: "range",
     max_days: 366,
     filters: [reportFilter("campus")],
@@ -78,6 +78,24 @@ export function gradeDistribution(overrides: Partial<ReportDefinition> = {}): Re
     chart: { kind: "bar", x: "grade", series: ["students"] },
     compare_on: null,
     ...overrides,
+  };
+}
+
+/** `fees.outstanding-aging`: today's balances, so no period. */
+export function outstandingAging(): ReportDefinition {
+  return {
+    ...byMethod(),
+    key: "fees.outstanding-aging",
+    title: "Outstanding fees and aging",
+    description: "What each student owes today, by how many days it is past due.",
+    period: "none",
+    filters: [reportFilter("campus")],
+    columns: [
+      { key: "admission_number", kind: "text" },
+      { key: "total_outstanding", kind: "money" },
+    ],
+    chart: null,
+    compare_on: null,
   };
 }
 

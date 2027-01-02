@@ -37,13 +37,16 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from apps.fees_finance import services
+from apps.fees_finance import reports, services
 from apps.fees_finance.models import (
     GatewayIssueKind,
     GatewayReconciliationIssue,
     LedgerEntry,
+    PaymentMethod,
     PaymentStatus,
     Receipt,
+    Refund,
+    RefundStatus,
     StudentChargeStatus,
 )
 from apps.fees_finance.services import ensure_system_accounts
@@ -69,6 +72,7 @@ from apps.fees_finance.tests.factories import (
     StudentChargeFactory,
     StudentFactory,
     TenantFactory,
+    UserFactory,
     enable_feature,
     fine_head,
     grant,
@@ -134,6 +138,18 @@ class FinanceCrossTenantTests(FeesFinanceAPITestCase):
                 student=self.other_student,
                 status=PaymentStatus.CONFIRMED,
                 paid_at=timezone.now(),
+            )
+            Refund.objects.create(
+                tenant=self.other_tenant,
+                payment=self.other_payment,
+                student=self.other_student,
+                amount=Decimal("100.00"),
+                reason="Overpaid",
+                status=RefundStatus.PROCESSED,
+                requested_by=UserFactory(tenant=self.other_tenant).pk,
+                approved_by=UserFactory(tenant=self.other_tenant).pk,
+                method=PaymentMethod.CASH,
+                processed_at=timezone.now(),
             )
             self.other_receipt = Receipt.objects.create(
                 tenant=self.other_tenant,
@@ -607,6 +623,11 @@ class FinanceCrossTenantTests(FeesFinanceAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
+    def last_day(self, kind: str) -> str:
+        if kind in reports.TODAY_ONLY_KINDS:
+            return self.tenant.local_date().isoformat()
+        return "2027-12-31"
+
     def test_no_report_includes_another_tenant_s_figures(self) -> None:
         """The case that matters most in this file.
 
@@ -625,7 +646,7 @@ class FinanceCrossTenantTests(FeesFinanceAPITestCase):
             with self.subTest(kind=kind):
                 response = self.client.get(
                     f"/api/v1/reports/finance-summary?kind={kind}"
-                    "&date_from=2026-01-01&date_to=2027-12-31"
+                    f"&date_from=2026-01-01&date_to={self.last_day(kind)}"
                 )
                 self.assertEqual(response.status_code, status.HTTP_200_OK)
                 self.assertEqual(response.json()["data"], [])
@@ -659,7 +680,7 @@ class FinanceCrossTenantTests(FeesFinanceAPITestCase):
             with self.subTest(kind=kind):
                 response = self.client.post(
                     "/api/v1/reports/finance-summary:summarize",
-                    {"kind": kind, "date_from": "2026-01-01", "date_to": "2027-12-31"},
+                    {"kind": kind, "date_from": "2026-01-01", "date_to": self.last_day(kind)},
                     format="json",
                 )
                 self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)

@@ -83,6 +83,7 @@ describe("the home page's figures", () => {
     expect(attendance.getByText("As of December 26th, 2026")).toBeInTheDocument();
     const fees = await findTile("Fees collected this month");
     expect(await fees.findByText("125,000.50")).toBeInTheDocument();
+    expect(fees.getByText("Confirmed payments, less refunds")).toBeInTheDocument();
   });
 
   it("links each tile to its report, with the tile's period", async () => {

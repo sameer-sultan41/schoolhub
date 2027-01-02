@@ -37,11 +37,11 @@ export function attendanceReading(absenceRate: string | null = "4.50"): HomeTile
   };
 }
 
-export function feesReading(total = "125000.50"): HomeTileReading {
+export function feesReading(net = "125000.50"): HomeTileReading {
   return {
     key: "fees.collected-this-month",
     as_of: AS_OF,
-    figures: [{ key: "total", kind: "money", value: total }],
+    figures: [{ key: "net", kind: "money", value: net }],
   };
 }
 

@@ -13,7 +13,7 @@ from rest_framework import mixins, viewsets
 from rest_framework.response import Response
 
 from apps.reporting_analytics.audit import edited_report_state, report_state
-from apps.reporting_analytics.catalog.engine import ROW_LIMIT, parse_config, run_report
+from apps.reporting_analytics.catalog.engine import ROW_LIMIT, parse_stored_config, run_report
 from apps.reporting_analytics.catalog.serializers import ReportOptionSerializer, ReportRunSerializer
 from apps.reporting_analytics.models import SavedReport
 from apps.reporting_analytics.people import role_names, staff_roles
@@ -189,7 +189,7 @@ class SavedReportViewSet(
             definition=definition,
             user=request.user,
             tenant=request.tenant,
-            config=parse_config(definition, report.config, user=request.user, mode="view"),
+            config=parse_stored_config(definition, report.config, user=request.user, mode="view"),
             on=request.tenant.local_date(),
             mode="view",
             limit=ROW_LIMIT,

@@ -49,9 +49,9 @@ export interface FinanceReportRun {
   rows: FinanceReportRow[];
 }
 
-/** How a kind uses the date inputs: a from-to range, one "as of" date (the aging buckets and the
- * budget variance are measured at `date_to`), or none (the statement and the grant register are
- * not period-bounded, so the server ignores both dates). */
+/** How a kind uses the date inputs: a from-to range, one "as of" date (the budget variance is
+ * measured at `date_to`), or none (the statement and the grant register are not period-bounded,
+ * so the server ignores both dates; the aging is for today only). */
 export type FinanceReportDates = "range" | "asOf" | "none";
 
 /** Which inputs a report kind takes. */

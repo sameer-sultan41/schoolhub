@@ -27139,6 +27139,8 @@ paths:
         schema:
           type: string
           format: date
+        description: 'For `outstanding-aging`, today at the school: any other date
+          is a 400.'
         required: true
       - in: query
         name: format
@@ -43083,7 +43085,7 @@ components:
     CollectionReportRow:
       type: object
       description: |-
-        `reports.collection_report`: confirmed money by day, method or cashier.
+        `reports.collection_report`: money taken and refunded by day, method or cashier.
 
         The row carries only the key it was grouped by; the other two are null.
         They are not `read_only` so the schema does not list them as always present.
@@ -43112,9 +43114,21 @@ components:
         count:
           type: integer
           readOnly: true
+        refunded:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        net:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
       required:
       - count
       - kind
+      - net
+      - refunded
       - total
     CollectionReportRowKindEnum:
       enum:
@@ -46584,6 +46598,8 @@ components:
         date_to:
           type: string
           format: date
+          description: 'For `outstanding-aging`, today at the school: any other date
+            is a 400.'
         student:
           type: string
           format: uuid
@@ -46712,6 +46728,8 @@ components:
         date_to:
           type: string
           format: date
+          description: 'For `outstanding-aging`, today at the school: any other date
+            is a 400.'
         group_by:
           allOf:
           - $ref: '#/components/schemas/GroupByEnum'
@@ -65055,6 +65073,7 @@ components:
       - received_not_billed
       - received_value
       - recommended
+      - refunded
       - registration_no
       - remarks
       - renewals_of_issued_loans
@@ -72417,11 +72436,11 @@ components:
       - absence_rate
       - low_stock_items
       - maintenance_jobs_due
+      - net
       - open_applications
       - overdue_loans
       - pending_documents
       - staff_on_leave
-      - total
       - total_outstanding
       - unmarked_registers
     TileFigureKindEnum:

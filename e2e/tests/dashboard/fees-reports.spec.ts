@@ -192,8 +192,9 @@ test.describe("an accountant reading the reports", () => {
     const row = feeReportsPage.row("Outstanding and aging", "Aisha Khan");
     await expect(row).toContainText("4,000.00");
     await expect(row).toContainText("1,249.75");
-    await expect(feeReportsPage.dateInput("As of")).toBeVisible();
     await expect(feeReportsPage.select("Campus")).toBeVisible();
+    // Balances are kept only as they are today.
+    await expect(feeReportsPage.dateInput("As of")).toHaveCount(0);
 
     await feeReportsPage.choose("Report", "Trial balance");
     await expect(feeReportsPage.select("Campus")).toHaveCount(0);

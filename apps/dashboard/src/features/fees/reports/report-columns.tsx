@@ -80,6 +80,10 @@ export function useStudentReportColumns(
         groupColumn[groupBy],
         column<Collection>("total", t("reports.columns.total"), (row) => money(locale, row.total)),
         column<Collection>("count", t("reports.columns.payments"), (row) => row.count),
+        column<Collection>("refunded", t("reports.columns.refunded"), (row) =>
+          money(locale, row.refunded),
+        ),
+        column<Collection>("net", t("reports.columns.net"), (row) => money(locale, row.net)),
       ],
       "outstanding-aging": [
         column<Aging>("student", t("reports.columns.student"), (row) => (

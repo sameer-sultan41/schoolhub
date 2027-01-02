@@ -21246,7 +21246,7 @@ export interface components {
             mark_withdrawn_ids?: string[];
         };
         /**
-         * @description `reports.collection_report`: confirmed money by day, method or cashier.
+         * @description `reports.collection_report`: money taken and refunded by day, method or cashier.
          *
          *     The row carries only the key it was grouped by; the other two are null.
          *     They are not `read_only` so the schema does not list them as always present.
@@ -21265,6 +21265,10 @@ export interface components {
             /** Format: decimal */
             readonly total: string;
             readonly count: number;
+            /** Format: decimal */
+            readonly refunded: string;
+            /** Format: decimal */
+            readonly net: string;
         };
         /**
          * @description * `collection` - collection
@@ -22872,7 +22876,10 @@ export interface components {
             kind: components["schemas"]["FinanceReportQueryKindEnum"];
             /** Format: date */
             date_from: string;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description For `outstanding-aging`, today at the school: any other date is a 400.
+             */
             date_to: string;
             /** Format: uuid */
             student?: string | null;
@@ -22940,7 +22947,10 @@ export interface components {
             kind: components["schemas"]["FinanceReportQueryKindEnum"];
             /** Format: date */
             date_from: string;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description For `outstanding-aging`, today at the school: any other date is a 400.
+             */
             date_to: string;
             /** @default day */
             group_by: components["schemas"]["GroupByEnum"];
@@ -31475,7 +31485,7 @@ export interface components {
             kind: components["schemas"]["ReportColumnKindEnum"];
         };
         /** @enum {string} */
-        ReportColumnKeyEnum: "absent" | "absent_days" | "academic_session" | "accepted" | "accession_no" | "account_type" | "actual" | "adjustment_days" | "admission_number" | "ageing_bucket" | "amount" | "applicant_name" | "application_no" | "applications" | "approvals" | "approved" | "approved_by" | "asset_tag" | "attendance_rate" | "authors" | "available_days" | "average_cost" | "average_late_minutes" | "average_lead_days" | "average_marks" | "average_percentage" | "average_score" | "average_uses" | "balance" | "bank_name" | "billed_value" | "book_category_name" | "book_title" | "bucket_0_30" | "bucket_31_60" | "bucket_61_90" | "bucket_90_plus" | "budgeted" | "campaign_name" | "campus" | "campus_name" | "canceled" | "capacity" | "carried_forward_days" | "category" | "category_code" | "category_name" | "certificate_type" | "check_in_time" | "check_out_time" | "class_name" | "closed_on" | "code" | "completed" | "completed_work" | "condition" | "conversion_rate" | "copies_held" | "cost" | "cost_per_km" | "count" | "counted_days" | "counted_quantity" | "current_level" | "date" | "date_from" | "date_to" | "day" | "day_part" | "days_count" | "days_late" | "days_out" | "days_out_of_service" | "days_waiting" | "decided_at" | "decision" | "decision_status" | "department" | "department_name" | "description" | "designation_name" | "difficulty" | "distance_km" | "documents_pending" | "documents_rejected" | "documents_verified" | "downtime_days" | "draft" | "due_on" | "employee_number" | "end_date" | "enquiries" | "enrolled" | "entered" | "entitled_days" | "exception" | "exempt" | "expected" | "expected_amount" | "expected_quantity" | "expense_category" | "expense_date" | "expense_no" | "failed" | "first_name" | "fitness_expiry" | "full_name" | "generated_count" | "gpa" | "grade" | "grant_type" | "granted_at" | "guardian_name" | "guardian_phone" | "guardians_with_access" | "highest_marks" | "highest_percentage" | "holder" | "holder_name" | "insurance_expiry" | "interview_score" | "interview_status" | "interviewed" | "interviewer_name" | "invoice_count" | "invoiced_amount" | "is_duplicate" | "is_paid" | "is_passing" | "issued_by" | "issued_count" | "issued_on" | "issues" | "item" | "jobs" | "last_lapsed_offer_expired_at" | "last_name" | "late_count" | "late_days" | "late_minutes" | "leads" | "leave_days" | "leave_type_name" | "leave_types" | "level_count" | "locale" | "locked" | "locked_at" | "loss_rate" | "lost" | "lowest_marks" | "lowest_percentage" | "make_model" | "marked_lost" | "marked_withdrawn" | "max_marks" | "max_percent" | "member_name" | "member_no" | "member_type" | "method" | "min_percent" | "minutes" | "missing" | "month" | "name" | "net" | "no_show" | "not_yet_due" | "notices_read" | "notices_sent" | "offer_expires_at" | "offers_lapsed_in_class" | "order_count" | "ordered_value" | "outcome" | "outstanding_value" | "over_billed_amount" | "overall_rate" | "overdrawn" | "overdue_follow_ups" | "owner_name" | "ownership" | "pass_rate" | "passed" | "pending_days" | "pending_fines" | "percentage" | "period_end" | "period_name" | "period_start" | "present_days" | "purchase_cost" | "purchase_date" | "quantity" | "questions" | "rank_in_class" | "rank_in_section" | "read_rate" | "reason" | "received_by" | "received_not_billed" | "received_value" | "recommended" | "registration_no" | "remarks" | "renewals_of_issued_loans" | "returns" | "revoked_by" | "revoked_on" | "route_name" | "routes" | "sat" | "scanned" | "scheduled" | "seat_fill_rate" | "seats" | "seats_filled" | "seats_free" | "seats_taken" | "seats_target" | "section_name" | "serial_number" | "session_name" | "shift" | "signed_in_last_30_days" | "signed_in_since_recorded" | "sku" | "staff_name" | "stage" | "start_date" | "state" | "status" | "student_name" | "students" | "subject_name" | "submitted" | "submitted_at" | "submitted_on" | "supplier" | "tax" | "tax_amount" | "template_code" | "template_name" | "theory_pass_marks" | "title" | "total" | "total_credit" | "total_debit" | "total_early_departure_minutes" | "total_late_minutes" | "total_max_marks" | "total_obtained_marks" | "total_outstanding" | "total_uses" | "unbilled_amount" | "unit" | "unit_cost" | "unpaid_days" | "used_days" | "utilisation_percent" | "utilization_percent" | "value" | "value_type" | "variance" | "variance_value" | "vehicle_type" | "vendor_name" | "version" | "waitlist_position" | "waitlisted_at" | "waived_amount" | "withheld" | "working_days";
+        ReportColumnKeyEnum: "absent" | "absent_days" | "academic_session" | "accepted" | "accession_no" | "account_type" | "actual" | "adjustment_days" | "admission_number" | "ageing_bucket" | "amount" | "applicant_name" | "application_no" | "applications" | "approvals" | "approved" | "approved_by" | "asset_tag" | "attendance_rate" | "authors" | "available_days" | "average_cost" | "average_late_minutes" | "average_lead_days" | "average_marks" | "average_percentage" | "average_score" | "average_uses" | "balance" | "bank_name" | "billed_value" | "book_category_name" | "book_title" | "bucket_0_30" | "bucket_31_60" | "bucket_61_90" | "bucket_90_plus" | "budgeted" | "campaign_name" | "campus" | "campus_name" | "canceled" | "capacity" | "carried_forward_days" | "category" | "category_code" | "category_name" | "certificate_type" | "check_in_time" | "check_out_time" | "class_name" | "closed_on" | "code" | "completed" | "completed_work" | "condition" | "conversion_rate" | "copies_held" | "cost" | "cost_per_km" | "count" | "counted_days" | "counted_quantity" | "current_level" | "date" | "date_from" | "date_to" | "day" | "day_part" | "days_count" | "days_late" | "days_out" | "days_out_of_service" | "days_waiting" | "decided_at" | "decision" | "decision_status" | "department" | "department_name" | "description" | "designation_name" | "difficulty" | "distance_km" | "documents_pending" | "documents_rejected" | "documents_verified" | "downtime_days" | "draft" | "due_on" | "employee_number" | "end_date" | "enquiries" | "enrolled" | "entered" | "entitled_days" | "exception" | "exempt" | "expected" | "expected_amount" | "expected_quantity" | "expense_category" | "expense_date" | "expense_no" | "failed" | "first_name" | "fitness_expiry" | "full_name" | "generated_count" | "gpa" | "grade" | "grant_type" | "granted_at" | "guardian_name" | "guardian_phone" | "guardians_with_access" | "highest_marks" | "highest_percentage" | "holder" | "holder_name" | "insurance_expiry" | "interview_score" | "interview_status" | "interviewed" | "interviewer_name" | "invoice_count" | "invoiced_amount" | "is_duplicate" | "is_paid" | "is_passing" | "issued_by" | "issued_count" | "issued_on" | "issues" | "item" | "jobs" | "last_lapsed_offer_expired_at" | "last_name" | "late_count" | "late_days" | "late_minutes" | "leads" | "leave_days" | "leave_type_name" | "leave_types" | "level_count" | "locale" | "locked" | "locked_at" | "loss_rate" | "lost" | "lowest_marks" | "lowest_percentage" | "make_model" | "marked_lost" | "marked_withdrawn" | "max_marks" | "max_percent" | "member_name" | "member_no" | "member_type" | "method" | "min_percent" | "minutes" | "missing" | "month" | "name" | "net" | "no_show" | "not_yet_due" | "notices_read" | "notices_sent" | "offer_expires_at" | "offers_lapsed_in_class" | "order_count" | "ordered_value" | "outcome" | "outstanding_value" | "over_billed_amount" | "overall_rate" | "overdrawn" | "overdue_follow_ups" | "owner_name" | "ownership" | "pass_rate" | "passed" | "pending_days" | "pending_fines" | "percentage" | "period_end" | "period_name" | "period_start" | "present_days" | "purchase_cost" | "purchase_date" | "quantity" | "questions" | "rank_in_class" | "rank_in_section" | "read_rate" | "reason" | "received_by" | "received_not_billed" | "received_value" | "recommended" | "refunded" | "registration_no" | "remarks" | "renewals_of_issued_loans" | "returns" | "revoked_by" | "revoked_on" | "route_name" | "routes" | "sat" | "scanned" | "scheduled" | "seat_fill_rate" | "seats" | "seats_filled" | "seats_free" | "seats_taken" | "seats_target" | "section_name" | "serial_number" | "session_name" | "shift" | "signed_in_last_30_days" | "signed_in_since_recorded" | "sku" | "staff_name" | "stage" | "start_date" | "state" | "status" | "student_name" | "students" | "subject_name" | "submitted" | "submitted_at" | "submitted_on" | "supplier" | "tax" | "tax_amount" | "template_code" | "template_name" | "theory_pass_marks" | "title" | "total" | "total_credit" | "total_debit" | "total_early_departure_minutes" | "total_late_minutes" | "total_max_marks" | "total_obtained_marks" | "total_outstanding" | "total_uses" | "unbilled_amount" | "unit" | "unit_cost" | "unpaid_days" | "used_days" | "utilisation_percent" | "utilization_percent" | "value" | "value_type" | "variance" | "variance_value" | "vehicle_type" | "vendor_name" | "version" | "waitlist_position" | "waitlisted_at" | "waived_amount" | "withheld" | "working_days";
         /**
          * @description * `text` - text
          *     * `date` - date
@@ -34754,7 +34764,7 @@ export interface components {
             value: string | null;
         };
         /** @enum {string} */
-        TileFigureKeyEnum: "absence_rate" | "low_stock_items" | "maintenance_jobs_due" | "open_applications" | "overdue_loans" | "pending_documents" | "staff_on_leave" | "total" | "total_outstanding" | "unmarked_registers";
+        TileFigureKeyEnum: "absence_rate" | "low_stock_items" | "maintenance_jobs_due" | "net" | "open_applications" | "overdue_loans" | "pending_documents" | "staff_on_leave" | "total_outstanding" | "unmarked_registers";
         /**
          * @description * `integer` - integer
          *     * `money` - money
@@ -54837,6 +54847,7 @@ export interface operations {
                 /** @description The class the invoice was billed to (the student's enrollment, for grants). */
                 class_id?: string | null;
                 date_from: string;
+                /** @description For `outstanding-aging`, today at the school: any other date is a 400. */
                 date_to: string;
                 /**
                  * @description * `csv` - csv

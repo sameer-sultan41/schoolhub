@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
+import { useHasFixedDates } from "@/features/reporting/shared/use-has-fixed-dates";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { useOpenerFocus } from "@/hooks/use-opener-focus";
@@ -48,6 +49,8 @@ export function ScheduleFormDialog({
   const invalidate = useInvalidateModule(SAVED_REPORTING_QUERY_MODULE);
   const restoreFocus = useOpenerFocus();
   const name = schedule ? schedule.saved_report_name : savedReport.name;
+  const reportKey = schedule ? schedule.report_key : savedReport.report_key;
+  const hasFixedDates = useHasFixedDates(reportKey, savedReport?.config);
 
   const schema = useMemo(
     () =>
@@ -109,14 +112,10 @@ export function ScheduleFormDialog({
       submitDisabled={schedule !== undefined && !isDirty}
       onCloseFocus={restoreFocus}
     >
-      {savedReport?.config.period?.name === "custom" && (
+      {hasFixedDates && (
         <p className="text-sm text-muted-foreground">{tSaved("form.fixedDates")}</p>
       )}
-      <ScheduleFormFields
-        form={form}
-        reportKey={schedule ? schedule.report_key : savedReport.report_key}
-        schedule={schedule}
-      />
+      <ScheduleFormFields form={form} reportKey={reportKey} schedule={schedule} />
       <RecipientsField form={form} />
     </FormDialogLayout>
   );

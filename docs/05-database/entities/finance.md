@@ -240,7 +240,8 @@ Refund requests with approval state (workflow in fees-finance §7.3).
 | decision_note | text | yes | null | |
 | method | varchar(20) | yes | null | Enum as `payments.method`; set at processing |
 | reference_no | varchar(80) | yes | null | |
-| processed_at | timestamptz | yes | null | |
+| processed_at | timestamptz | yes | null | When it was paid out: the day it counts on in the collection report |
+| processed_by | uuid | yes | null | `users.id` of who paid it out; not in the API |
 | idempotency_key | varchar(80) | yes | null | Unique partial `(tenant_id, idempotency_key)` where not null |
 
 Indexes: `(tenant_id, status)`; `(tenant_id, payment_id)`; `(tenant_id, student_id)`.
