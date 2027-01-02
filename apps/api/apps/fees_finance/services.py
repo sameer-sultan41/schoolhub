@@ -569,6 +569,38 @@ def _covered_enrollments(*, structure: FeeStructure, session_id) -> list[Student
     return list(enrollments)
 
 
+def enrollments_a_run_can_bill(
+    *, student_ids: Collection[uuid.UUID], session_ids: Collection[uuid.UUID]
+) -> set[tuple[uuid.UUID, uuid.UUID]]:
+    """The (student, session) pairs an invoice run can reach. One query.
+
+    By the rule of `_covered_enrollments`: an active enrollment that an active structure covers.
+    """
+    covering = (
+        FeeStructure.objects.alive()
+        .filter(
+            status=FeeStructureStatus.ACTIVE,
+            academic_session_id=models.OuterRef("academic_session_id"),
+        )
+        .filter(
+            models.Q(school_class__isnull=True)
+            | models.Q(school_class_id=models.OuterRef("school_class_id")),
+            models.Q(campus__isnull=True)
+            | models.Q(campus_id=models.OuterRef("student__campus_id")),
+        )
+    )
+    return set(
+        StudentEnrollment.objects.alive()
+        .filter(
+            models.Exists(covering),
+            status=EnrollmentStatus.ACTIVE,
+            student_id__in=student_ids,
+            academic_session_id__in=session_ids,
+        )
+        .values_list("student_id", "academic_session_id")
+    )
+
+
 def _grants_by_student(
     *, student_ids: Collection[uuid.UUID], session_id: uuid.UUID
 ) -> tuple[dict[uuid.UUID, list[Discount]], dict[uuid.UUID, list[Scholarship]]]:
@@ -804,7 +836,8 @@ def generate_invoices(
 ) -> dict:
     """Bill every active enrollment the structure covers, for one period.
 
-    Returns `{"issued", "skipped", "rows"}`. **Skipping is the normal outcome of
+    Returns `{"issued", "skipped", "rows", "warnings"}`, the warnings being what the charge
+    sources could not bill (`charge_sources.run_warnings`). **Skipping is the normal outcome of
     a re-run**, not an error: the duplicate guard means a student already billed
     for this period is left exactly as they are, so a job retried after a
     partial failure finishes the remainder rather than refusing outright. §7.1
@@ -872,16 +905,14 @@ def generate_invoices(
         covered = [enrollment for enrollment in covered if enrollment.pk in current]
     to_bill = [enrollment for enrollment in covered if enrollment.student_id not in already]
     student_ids = tuple(enrollment.student_id for enrollment in to_bill)
-    charges = _confirmed_charges(
-        ChargeRun(
-            tenant_id=tenant_id,
-            session_id=session.pk,
-            student_ids=student_ids,
-            window=(window_start, window_end),
-            actor_id=actor_id,
-        ),
-        sources,
+    run = ChargeRun(
+        tenant_id=tenant_id,
+        session_id=session.pk,
+        student_ids=student_ids,
+        window=(window_start, window_end),
+        actor_id=actor_id,
     )
+    charges = _confirmed_charges(run, sources)
     inputs = _collect_generation_inputs(
         structure=structure, session_id=session.pk, student_ids=student_ids
     )
@@ -949,7 +980,13 @@ def generate_invoices(
 
     _mark_charges_invoiced(charges=charges, discounted_ids=discounted_ids, actor_id=actor_id)
 
-    return {"issued": len(issued), "skipped": len(covered) - len(to_bill), "rows": issued}
+    everyone = replace(run, student_ids=tuple(enrollment.student_id for enrollment in covered))
+    return {
+        "issued": len(issued),
+        "skipped": len(covered) - len(to_bill),
+        "rows": issued,
+        "warnings": charge_sources.run_warnings(everyone),
+    }
 
 
 # --- Student charges (ADR-0052) --------------------------------------------- #
@@ -2438,6 +2475,8 @@ def apply_settlement_rows(
         # missing voucher.
         try:
             with transaction.atomic():
+                # The invoice first, as every other path locks it: the other order can deadlock.
+                FeeInvoice.objects.select_for_update().get(pk=voucher.fee_invoice_id)
                 # Re-fetched and locked, not the `vouchers` dict's snapshot from
                 # before the loop started: a voucher can go `void` mid-import —
                 # a family settling at the counter while this exact file is
@@ -2530,14 +2569,16 @@ def expire_tenant_vouchers(tenant_id: uuid.UUID) -> int:
     expired voucher still sitting `issued` would be matched by a late settlement
     file and post a payment for an amount the invoice may no longer owe.
     """
-    return (
-        FeeVoucher.objects.alive()
-        .filter(status=VoucherStatus.ISSUED, due_date__lt=timezone.localdate())
-        .update(
-            status=VoucherStatus.EXPIRED,
-            voided_reason="The voucher passed its due date unpaid.",
-            updated_at=timezone.now(),
-        )
+    issued = FeeVoucher.objects.alive().filter(status=VoucherStatus.ISSUED)
+    return expire_lapsed_vouchers(issued, today=timezone.localdate())
+
+
+def expire_lapsed_vouchers(issued: models.QuerySet[FeeVoucher], *, today: datetime.date) -> int:
+    """Mark those of ``issued`` past their date expired. Shared by the sweep and a voucher run."""
+    return issued.filter(due_date__lt=today).update(
+        status=VoucherStatus.EXPIRED,
+        voided_reason="The voucher passed its due date unpaid.",
+        updated_at=timezone.now(),
     )
 
 

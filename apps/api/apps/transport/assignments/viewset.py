@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from functools import partial
 from typing import TYPE_CHECKING
 
@@ -12,12 +12,15 @@ from rest_framework.response import Response
 
 from apps.student_management.models import Student
 from apps.student_management.services import STUDENT_SCOPE
-from apps.transport.assignments import services
+from apps.transport.assignments import services, session_copy
 from apps.transport.assignments.filters import TransportAssignmentFilterSet
 from apps.transport.assignments.serializers import (
     AssignTransportSerializer,
     BulkAssignResultSerializer,
     BulkAssignTransportSerializer,
+    CopyRidersPreviewSerializer,
+    CopyRidersQuerySerializer,
+    CopyRidersSerializer,
     DecideAssignmentSerializer,
     EndAssignmentSerializer,
     TransportAssignmentSerializer,
@@ -37,7 +40,6 @@ from apps.transport.views import FEATURE, PORTAL_PERMISSIONS, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
-from core.rbac.permissions import is_restricted_principal
 
 if TYPE_CHECKING:
     from rest_framework.request import Request
@@ -46,9 +48,9 @@ RELATED = ("student", "route", "pickup_stop", "drop_stop")
 
 
 def _staff_body(ride: StudentTransportAssignment) -> dict:
-    """The row as staff see it, read again with its names. Only staff change rides."""
+    """The row as those who change it see it, read again with its names."""
     fresh = StudentTransportAssignment.objects.select_related(*RELATED).get(pk=ride.pk)
-    return TransportAssignmentSerializer(fresh, context={"for_family": False}).data
+    return TransportAssignmentSerializer(fresh, context={"shows_decision": True}).data
 
 
 class StudentTransportViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
@@ -115,6 +117,8 @@ class TransportAssignmentViewSet(
         "destroy": ASSIGNMENT_ASSIGN,
         "end": ASSIGNMENT_ASSIGN,
         "bulk_assign": ASSIGNMENT_ASSIGN,
+        "preview_copy": ASSIGNMENT_ASSIGN,
+        "copy_riders": ASSIGNMENT_ASSIGN,
         "approve": ASSIGNMENT_APPROVE,
         "reject": ASSIGNMENT_APPROVE,
     }
@@ -130,20 +134,30 @@ class TransportAssignmentViewSet(
         rides = narrow_assignments(super().get_queryset(), self.request.user)
         return rides.select_related(*RELATED)
 
-    def get_serializer_context(self) -> dict:
-        staff_only = self.action in self.required_permission_map
-        for_family = not staff_only and is_restricted_principal(self.request.user)
-        return {**super().get_serializer_context(), "for_family": for_family}
-
     def _assert_reach(self, campus_id) -> None:
         assert_row_in_reach(self.request.user, self.required_permission_map[self.action], campus_id)
 
+    def _locked(
+        self, ride: StudentTransportAssignment, *, starts_ride: bool = False
+    ) -> StudentTransportAssignment:
+        """The ride once nobody else can change it, so the audit's `before` is what it replaces.
+
+        Read again, because the row or the caller's reach to it may have changed.
+        """
+        services.lock_rides_of(ride.student_id, starts_ride=starts_ride)
+        return self.get_object()
+
     def _changed(
-        self, change: Callable[..., StudentTransportAssignment], *, message: str, **arguments
+        self,
+        change: Callable[..., StudentTransportAssignment],
+        *,
+        message: str,
+        starts_ride: bool = False,
+        **arguments,
     ) -> Response:
         """Run a service on the ride in the URL, audit it, and answer with the new row."""
-        ride = self.get_object()
-        before = self.get_serializer(ride).data
+        ride = self._locked(self.get_object(), starts_ride=starts_ride)
+        before = _staff_body(ride)
         ride = change(
             assignment=ride,
             actor_id=self.request.user.pk,
@@ -155,11 +169,12 @@ class TransportAssignmentViewSet(
         return ActionResponse.ok(after, message=message)
 
     def perform_destroy(self, instance: StudentTransportAssignment) -> None:
-        before = self.get_serializer(instance).data
+        ride = self._locked(instance)
+        before = _staff_body(ride)
         services.delete_assignment(
-            assignment=instance, actor_id=self.request.user.pk, assert_reach=self._assert_reach
+            assignment=ride, actor_id=self.request.user.pk, assert_reach=self._assert_reach
         )
-        record_audit(self.request, "delete", instance, before=before)
+        record_audit(self.request, "delete", ride, before=before)
 
     @extend_schema(
         summary="Set a ride's last day",
@@ -181,6 +196,7 @@ class TransportAssignmentViewSet(
         body.is_valid(raise_exception=True)
         return self._changed(
             services.decide_assignment,
+            starts_ride=approve,
             approve=approve,
             note=body.validated_data["note"],
             message=message,
@@ -223,10 +239,60 @@ class TransportAssignmentViewSet(
             actor_id=request.user.pk,
             assert_reach=self._assert_reach,
         )
+        return self._bulk_results(outcomes)
+
+    @extend_schema(
+        summary="Check a route's riders before copying them to the next session",
+        parameters=[CopyRidersQuerySerializer],
+        responses={200: CopyRidersPreviewSerializer},
+    )
+    def preview_copy(self, request: Request) -> Response:
+        """Each rider with `ready`, `already_assigned` or `refused` and a code. Each is checked
+        alone, so more can be ready than there are seats: the copy decides."""
+        query = CopyRidersQuerySerializer(
+            data=request.query_params, context=self.get_serializer_context()
+        )
+        query.is_valid(raise_exception=True)
+        # The copy's own refusal for a route shared by every campus.
+        self._assert_reach(query.validated_data["route"].campus_id)
+        preview = session_copy.preview_copy(
+            route=query.validated_data["route"],
+            source_session=query.validated_data["source_session"],
+            academic_session=query.validated_data["academic_session"],
+            start_date=query.validated_data.get("start_date"),
+            students=assignable_students(request.user),
+            actor_id=request.user.pk,
+        )
+        return Response({"data": CopyRidersPreviewSerializer(preview).data})
+
+    @extend_schema(
+        summary="Copy chosen riders of a route to the next session",
+        request=CopyRidersSerializer,
+        responses={200: BulkAssignResultSerializer},
+    )
+    def copy_riders(self, request: Request) -> Response:
+        """Same route and stops. Everything is checked again, for each student on their own, and
+        one who already has a ride there is `already_assigned`, so sending it twice is safe."""
+        body = CopyRidersSerializer(data=request.data, context=self.get_serializer_context())
+        body.is_valid(raise_exception=True)
+        outcomes = session_copy.copy_riders(
+            student_ids=body.validated_data["student_ids"],
+            students=assignable_students(request.user),
+            route_id=body.validated_data["route"].pk,
+            source_session=body.validated_data["source_session"],
+            academic_session_id=body.validated_data["academic_session"].pk,
+            start_date=body.validated_data["start_date"],
+            actor_id=request.user.pk,
+            assert_reach=self._assert_reach,
+        )
+        return self._bulk_results(outcomes)
+
+    def _bulk_results(self, outcomes: Sequence[services.BulkOutcome]) -> Response:
+        """Audit each new ride and answer with every student's outcome."""
         for outcome in outcomes:
             if (ride := outcome.assignment) is not None:
                 record_audit(
-                    request,
+                    self.request,
                     "assign",
                     ride,
                     after={

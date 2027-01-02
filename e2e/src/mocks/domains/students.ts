@@ -1,5 +1,5 @@
 import { id, ORG_IDS } from "@/data/factories";
-import { fail, ok, pagedList } from "../envelope";
+import { fail, noContent, ok, pagedList } from "../envelope";
 import type { MockModule } from "../router";
 
 /** The generated wire shape, trimmed to what the directory table and dialogs read. */
@@ -89,6 +89,8 @@ export interface StudentOptions {
   students?: Student[];
   /** Why a withdrawal is refused until it is sent with `waive_clearance`. */
   clearanceBlocker?: string;
+  /** What a deleted student would leave unsettled: `DELETE` answers 409 with it. */
+  deleteBlocker?: string;
   /** Called with the raw multipart body of each mocked `POST /student-imports`. */
   onImportRequested?: (body: string) => void;
   /** Called with the `student_ids` a mocked `POST /id-cards:generate` received. */
@@ -174,6 +176,16 @@ export function studentsModule(options: StudentOptions = {}): MockModule {
         updated_at: "2026-09-02T00:00:00Z",
       });
       return ok(match);
+    });
+
+    api.delete("/students/:studentId", (request) => {
+      const index = students.findIndex((s) => s.id === request.params["studentId"]);
+      if (index === -1) return fail(404, "Not found.");
+      if (options.deleteBlocker) {
+        return fail(409, `Cannot delete this student: ${options.deleteBlocker}.`);
+      }
+      students.splice(index, 1);
+      return noContent();
     });
 
     api.post("/students/:studentAction", (request) => {

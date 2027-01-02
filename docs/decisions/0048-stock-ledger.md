@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Enforced by:** the CHECK constraints `stock_items_amounts_not_negative`, `stock_movements_quantity_positive` and `stock_movements_delta_matches_type`; the partial unique index `stock_movements_request_key_unique`; the append-only grants on `stock_movements` (`apps/api/tests/test_append_only_coverage.py`); `inventory_assets/stock_movements/tests/`
+- **Enforced by:** the CHECK constraints `stock_items_amounts_not_negative`, `stock_movements_quantity_positive`, `stock_movements_delta_matches_type` and `stock_movements_opening_type`; the partial unique index `stock_movements_request_key_unique`; the append-only grants on `stock_movements` (`apps/api/tests/test_append_only_coverage.py`); `inventory_assets/stock_movements/tests/`
 
 ## Context
 
@@ -50,6 +50,10 @@ the stock was worth on a past date.
    alone, all of the school's by id, never with another row. Parent rows are locked
    `FOR NO KEY UPDATE` (`select_for_update(no_key=True)`), because a plain `FOR UPDATE` blocks the
    foreign-key checks of inserts. Status is read again after the lock. No advisory locks.
+10. **A wrong opening cost is corrected by two movements** (added 2026-12-28). The opening stock is
+    posted out at the wrong cost and in at the right one, so the average becomes exactly the right
+    cost. It is allowed while every movement has `is_opening`: the opening balance and earlier
+    corrections. These movements send no reorder notice.
 
 ## Alternatives considered
 
@@ -62,6 +66,9 @@ the stock was worth on a past date.
   gives the same guarantee.
 - **The shared idempotency replay (`replay_or_execute`) alone** — why not: two simultaneous
   requests both find no stored response, so both would post.
+- **Recognise opening stock by its reason, or by being the only movement** — why not: a user can type
+  the same reason on an adjustment, and the first correction would close the second. Opening balances
+  recorded before the column were marked once, by a migration.
 - **Set the balance to the counted quantity when an audit closes** — why not: it would erase every
   movement posted between the count and the close.
 

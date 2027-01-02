@@ -23,6 +23,7 @@ def end_staff_access(staff: Staff, *, actor_id: uuid.UUID, reason: str) -> None:
     (linked before `user_id` became read-only, or by hand) is that person's account: only
     its staff roles are removed, the staff row is unlinked, and its portal roles, active
     flag, invitations and tokens are left alone. ``reason`` (``exit``, ``delete``) is logged.
+    Refused with a 409 ``last_school_owner`` when the school would be left without an owner.
     """
     from apps.student_management.models import Guardian, Student
     from apps.student_management.portal_accounts.services import DEACTIVATED_EVENT
@@ -30,11 +31,15 @@ def end_staff_access(staff: Staff, *, actor_id: uuid.UUID, reason: str) -> None:
     from core.rbac.cache import evict_rbac_caches
     from core.rbac.invitations.services import revoke_pending_invitations
     from core.rbac.models import InvitationKind, User, UserRole
+    from core.rbac.role_assignments import assert_owner_remains_without
     from core.rbac.sessions import revoke_refresh_tokens
 
     user_id = staff.user_id
     if user_id is None:
         return
+    account = User.objects.filter(pk=user_id, tenant_id=staff.tenant_id).first()
+    if account is not None:
+        assert_owner_remains_without(account)
     if (
         Guardian.objects.alive().filter(user_id=user_id).exists()
         or Student.objects.alive().filter(user_id=user_id).exists()

@@ -40,6 +40,7 @@ export interface StockMovement {
   purchase_order_item_id: string | null;
   reference: string;
   reason: string;
+  is_opening: boolean;
   moved_at: string;
   created_by: string | null;
 }
@@ -125,6 +126,7 @@ export function inventoryStockModule(options: InventoryStockOptions = {}): MockM
       purchase_order_item_id: null,
       reference: "",
       reason: "",
+      is_opening: false,
       moved_at: "2026-01-10T09:00:00Z",
       created_by: null,
       ...extra,
@@ -169,7 +171,10 @@ export function inventoryStockModule(options: InventoryStockOptions = {}): MockM
       const created = buildStockItem({ ...body, unit_cost: unitCost ?? null });
       items.push(created);
       if (quantity) {
-        post(created, "adjustment", toHundredths(quantity), { reason: "Opening balance" });
+        post(created, "adjustment", toHundredths(quantity), {
+          reason: "Opening balance",
+          is_opening: true,
+        });
       }
       return ok(created, { status: 201 });
     });

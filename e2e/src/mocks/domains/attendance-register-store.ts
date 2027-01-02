@@ -56,8 +56,9 @@ export const ATTENDANCE_MESSAGES = {
 const DAY_MS = 86_400_000;
 const ISO_DATE_LENGTH = 10;
 
-/** The server's today: `timezone.localdate()` under `TIME_ZONE = "UTC"` (L20), which is also
- * what the dashboard's `todayIsoDate()` reads. */
+/** The mocked school's today: the server's is the school's date (L158), and this school keeps UTC.
+ * A viewer without `school.settings.view` gets the browser's date, so a spec that opens on today
+ * pins the browser to UTC. */
 export function todayUtc(): string {
   return new Date().toISOString().slice(0, ISO_DATE_LENGTH);
 }
@@ -129,6 +130,8 @@ export interface AttendanceRegisterOptions {
   /** `academic.working_days`, Monday = 0 as Python's `weekday()` numbers them. */
   workingDays?: readonly number[];
   userId?: string;
+  /** The school's today, for a spec that stops the clock; the real UTC date otherwise. */
+  today?: string;
   /** Where lateness is measured from: the tenant day window's start. */
   dayStart?: string;
   /** Minutes after the start that still count as on time. */
@@ -182,6 +185,7 @@ export class AttendanceRegisterStore {
   readonly holidays: Record<string, string>;
   readonly workingDays: readonly number[];
   readonly userId: string;
+  private readonly fixedToday: string | undefined;
   readonly dayStart: string;
   readonly graceMinutes: number;
 
@@ -196,6 +200,7 @@ export class AttendanceRegisterStore {
     this.holidays = options.holidays ?? {};
     this.workingDays = options.workingDays ?? E2E_WORKING_DAYS;
     this.userId = options.userId ?? uuid();
+    this.fixedToday = options.today;
     this.dayStart = options.dayStart ?? DEFAULT_DAY_START;
     this.graceMinutes = options.graceMinutes ?? DEFAULT_GRACE_MINUTES;
   }
@@ -224,9 +229,13 @@ export class AttendanceRegisterStore {
     );
   }
 
+  today(): string {
+    return this.fixedToday ?? todayUtc();
+  }
+
   /** The first date still inside the lock window. */
   lockCutoff(): string {
-    return shiftIsoDate(todayUtc(), -this.lockWindowDays);
+    return shiftIsoDate(this.today(), -this.lockWindowDays);
   }
 
   /** `row.is_locked or is_locked(row.attendance_date)`, as the serializer reports it. */

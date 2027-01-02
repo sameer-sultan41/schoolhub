@@ -747,7 +747,13 @@ export function feesInvoicingModule(options: FeesInvoicingOptions = {}): MockMod
       }
 
       const jobId = uuid();
-      jobs[jobId] = [{ status: "succeeded", progress: 100, result: { issued, skipped, rows: [] } }];
+      jobs[jobId] = [
+        {
+          status: "succeeded",
+          progress: 100,
+          result: { issued, skipped, rows: [], warnings: [] },
+        },
+      ];
       const response = ok(
         { job_id: jobId, status: "queued" },
         { status: 202, meta: { message: "Invoice generation queued." } },

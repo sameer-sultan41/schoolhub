@@ -3194,7 +3194,7 @@ paths:
         content:
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/AssetImport'
+              $ref: '#/components/schemas/ImportFile'
         required: true
       security:
       - jwtAuth: []
@@ -3767,6 +3767,7 @@ paths:
         Returns ten single-use recovery codes, shown this once, and a fresh token pair whose
         ``amr`` carries ``"otp"``, so the console opens without signing in again. Its refresh token
         only ever goes in the cookie, so a page script can never read the 30-day token (ADR-0065).
+        Every other session ends, so one opened with a stolen password does not outlive this.
       tags:
       - auth
       requestBody:
@@ -3794,19 +3795,42 @@ paths:
     post:
       operationId: auth_mfa:disable_create
       description: |-
-        ``POST /auth/mfa:disable``: refused for every platform user (SEC-06).
+        ``POST /auth/mfa:disable``: a school user turns their own second factor off.
 
-        The console requires a second factor, so a platform account never turns it off; an operator
-        who lost their authenticator and recovery codes is reset out of band with
-        ``create_platform_admin --reset-mfa``. Tenant principals get 404 until tenant MFA ships
-        (docs/deferred-work.md), which is when this route gains a path that succeeds.
+        Asks for the password and a code or recovery code, the password first: a stolen session must
+        not be able to use up the attempts and lock the owner out at sign-in. Open to any school user
+        whose factor is on, a login that is also a guardian's included, or it could never turn off
+        what it turned on. A platform user is refused 403 whatever the body (SEC-06): the console
+        requires a second factor, and ``create_platform_admin --reset-mfa`` resets it.
       tags:
       - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfaDisable'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MfaDisable'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MfaDisable'
+        required: true
       security:
       - jwtAuth: []
       responses:
-        '403':
+        '204':
           description: No response body
+        '400':
+          description: validation_error (a wrong password names current_password),
+            or invalid_mfa_code
+        '403':
+          description: A platform account, or the caller is impersonating (impersonation_forbidden)
+        '409':
+          description: mfa_not_enabled
+        '429':
+          description: mfa_locked, with Retry-After unless only a reset or an unlock
+            lifts it, or too many requests
   /api/v1/auth/mfa:enroll:
     post:
       operationId: auth_mfa:enroll_create
@@ -3816,11 +3840,11 @@ paths:
         Asks for the current password (400 on ``current_password``): ``:confirm`` answers with a
         30-day session, which an access token alone must not be enough to get.
 
-        Platform users only in v1 (a tenant principal gets 404). Refused 409
-        ``mfa_already_enabled`` once MFA is on, so a password-only token can never replace an
-        enrolled factor (ruling A2); an operator who lost theirs is reset with
-        ``create_platform_admin --reset-mfa``. Refused 403 ``impersonation_forbidden`` under
-        impersonation (ADR-0037).
+        For a school's staff and platform users; a guardian or student gets 404 (ADR-0085). Refused
+        409 ``mfa_already_enabled`` once MFA is on, so a password-only token can never replace an
+        enrolled factor (ruling A2); whoever lost theirs is reset by a colleague
+        (``/staff/{id}:reset-mfa``) or, for an operator, with ``create_platform_admin --reset-mfa``.
+        Refused 403 ``impersonation_forbidden`` under impersonation (ADR-0037).
       tags:
       - auth
       requestBody:
@@ -3856,7 +3880,7 @@ paths:
         ``mfa_challenge_invalid`` and the client signs in again) and against the account
         (``MFA_MAX_FAILED_ATTEMPTS`` consecutive failures lock it: 429 ``mfa_locked``, for twice as
         long each time; ``MFA_PERMANENT_LOCKOUT_ATTEMPTS`` failures lock it until an operator runs
-        ``create_platform_admin --unlock-mfa``).
+        ``create_platform_admin --unlock-mfa`` or ``reset_school_user_mfa --unlock``).
       tags:
       - auth
       requestBody:
@@ -13307,6 +13331,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/InvitationSummary'
           description: ''
+  /api/v1/guardian-invitations:bulk-send:
+    post:
+      operationId: guardian_invitations:bulk_send_create
+      description: Each guardian is checked again and committed alone (module doc
+        §16).
+      summary: Invite the checked guardians in a background job
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        required: true
+      tags:
+      - guardian-invitations:bulk-send
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkInvitationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BulkInvitationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BulkInvitationRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: '{''data'': {''job_id'': str, ''status'': ''queued''}}'
+        '409':
+          description: portal_disabled
   /api/v1/guardians:
     get:
       operationId: guardians_list
@@ -27987,7 +28044,8 @@ paths:
         schema:
           type: string
           format: date
-        description: Today when left out.
+        description: Today when left out. The route's driver and attendant may ask
+          for today only.
       - in: query
         name: format
         schema:
@@ -30802,7 +30860,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Staff'
+                $ref: '#/components/schemas/StaffDetail'
           description: ''
     patch:
       operationId: staff_partial_update
@@ -30856,8 +30914,9 @@ paths:
         '204':
           description: No response body
         '409':
-          description: 'conflict: another module still has a claim on this staff member,
-            such as an unreturned library book or school asset.'
+          description: 'conflict: they still have duties, loans or assets that must
+            be settled first. last_school_owner: they are the school''s only active
+            owner.'
   /api/v1/staff/{id}/history:
     get:
       operationId: staff_history_list
@@ -30953,7 +31012,8 @@ paths:
                 $ref: '#/components/schemas/Staff'
           description: ''
         '409':
-          description: Already exited
+          description: 'conflict: already exited. last_school_owner: they are the
+            school''s only active owner.'
         '422':
           description: Clearance blockers or invalid dates
   /api/v1/staff/{id}:invite:
@@ -30996,6 +31056,33 @@ paths:
           description: email_in_use, already_active, or the staff member has exited
         '422':
           description: No email address, or an unknown role
+  /api/v1/staff/{id}:reset-mfa:
+    post:
+      operationId: staff_:reset_mfa_create
+      description: Staff master records (module doc §5.1).
+      summary: Turn off this staff member's two-factor sign-in and end their sessions
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '403':
+          description: The account holds a role the caller may not give, or the caller
+            is impersonating (impersonation_forbidden)
+        '409':
+          description: own_mfa_reset, mfa_not_enabled, email_in_use (a guardian's
+            or student's login too), or the staff member has exited
+        '422':
+          description: A staff member with no account yet
   /api/v1/staff/{staff_pk}/documents:
     get:
       operationId: staff_documents_list
@@ -32020,6 +32107,66 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedPurchaseHistoryList'
           description: ''
+  /api/v1/stock-items/{id}:correct-opening-cost:
+    post:
+      operationId: stock_items_:correct_opening_cost_create
+      description: '`POST /stock-items/{id}:correct-opening-cost` — only until other
+        stock moves.'
+      summary: Correct a wrong opening cost
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stock-items
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpeningCost'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OpeningCost'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OpeningCost'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockItem'
+          description: ''
+        '422':
+          description: No opening stock, other stock has moved, or the cost is the
+            same.
+  /api/v1/stock-items:import:
+    post:
+      operationId: stock_items:import_create
+      description: '`POST /stock-items:import` — the job''s result lists the rows
+        that were refused.'
+      summary: Import stock items from a CSV or .xlsx file
+      tags:
+      - stock-items:import
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportFile'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: '{''data'': {''job_id'': str, ''status'': ''queued''}}'
+        '422':
+          description: The file is too large or has too many rows.
   /api/v1/stock-movements:
     get:
       operationId: stock_movements_list
@@ -33548,6 +33695,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/PromotionTransitionResult'
           description: ''
+        '409':
+          description: 'conflict: the batch is already reverted, it created next-session
+            enrollments, or one of its graduates has been enrolled again or left since.
+            quota_exceeded: the school''s plan limit would be passed (`meta` {metric,
+            limit, usage, adding}).'
   /api/v1/student-promotions/{id}:submit:
     post:
       operationId: student_promotions_:submit_create
@@ -34169,6 +34321,82 @@ paths:
               schema:
                 $ref: '#/components/schemas/BulkAssignResult'
           description: ''
+  /api/v1/student-transport-assignments:copy-riders:
+    get:
+      operationId: student_transport_assignments:copy_riders_retrieve
+      description: |-
+        Each rider with `ready`, `already_assigned` or `refused` and a code. Each is checked
+        alone, so more can be ready than there are seats: the copy decides.
+      summary: Check a route's riders before copying them to the next session
+      parameters:
+      - in: query
+        name: academic_session_id
+        schema:
+          type: string
+          format: uuid
+        description: The session to copy them to.
+        required: true
+      - in: query
+        name: route_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: source_session_id
+        schema:
+          type: string
+          format: uuid
+        description: 'Whose riders to copy: those still riding on its last day. It
+          may be over.'
+        required: true
+      - in: query
+        name: start_date
+        schema:
+          type: string
+          format: date
+        description: 'The first day of the new rides. Left out: the session''s first
+          day, or today if that is later.'
+      tags:
+      - student-transport-assignments:copy-riders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CopyRidersPreview'
+          description: ''
+    post:
+      operationId: student_transport_assignments:copy_riders_create
+      description: |-
+        Same route and stops. Everything is checked again, for each student on their own, and
+        one who already has a ride there is `already_assigned`, so sending it twice is safe.
+      summary: Copy chosen riders of a route to the next session
+      tags:
+      - student-transport-assignments:copy-riders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CopyRiders'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CopyRiders'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CopyRiders'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkAssignResult'
+          description: ''
   /api/v1/students:
     get:
       operationId: students_list
@@ -34517,6 +34745,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/StudentEnrollment'
           description: ''
+        '409':
+          description: 'conflict: the student already has an enrollment in this session,
+            or the roll number is taken in the section. quota_exceeded: the school''s
+            plan limit would be passed (`meta` {metric, limit, usage, adding}). Only
+            a returning graduate is counted.'
   /api/v1/students/{id}:invite:
     post:
       operationId: students_:invite_create
@@ -37797,6 +38030,58 @@ paths:
               schema:
                 $ref: '#/components/schemas/VoucherCollectionImport'
           description: ''
+  /api/v1/voucher-run-periods:
+    get:
+      operationId: voucher_run_periods_list
+      description: |-
+        `GET /voucher-run-periods`: each label, and how many invoices of it the caller can
+        issue a voucher for.
+      summary: List the billing periods that still have invoices to collect
+      parameters:
+      - in: query
+        name: academic_session_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - voucher-run-periods
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VoucherRunPeriod'
+          description: ''
+  /api/v1/voucher-runs/{id}:download:
+    post:
+      operationId: voucher_runs_:download_create
+      description: '`POST /voucher-runs/{job_id}:download`.'
+      summary: Get a signed link to the file of your own finished job
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - voucher-runs
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '409':
+          description: 'conflict: the job has not succeeded.'
   /api/v1/vouchers:
     get:
       operationId: vouchers_list
@@ -37958,6 +38243,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/FeeVoucher'
           description: ''
+  /api/v1/vouchers:issue-run:
+    post:
+      operationId: vouchers:issue_run_create
+      description: |-
+        ⚿ `POST /vouchers:issue-run`: 202 + job. The job reads the invoices again with the
+        requester's access at that time.
+      summary: Issue and print the bank vouchers of one billing period
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        required: true
+      tags:
+      - vouchers:issue-run
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueVoucherRun'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IssueVoucherRun'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IssueVoucherRun'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
   /api/v1/website-pages:
     get:
       operationId: website_pages_list
@@ -40067,17 +40384,6 @@ components:
       required:
       - outcome
       - reason
-    AssetImport:
-      type: object
-      description: '`POST /assets:import` (multipart): the file is read once, by the
-        job, and not stored.'
-      properties:
-        file:
-          type: string
-          format: uri
-          description: CSV (UTF-8) or .xlsx, at most 1,000 rows.
-      required:
-      - file
     AssetLabels:
       type: object
       properties:
@@ -41849,6 +42155,15 @@ components:
       - route_id
       - start_date
       - student_ids
+    BulkInvitationRequest:
+      type: object
+      properties:
+        guardians:
+          type: array
+          items:
+            $ref: '#/components/schemas/SelectedGuardian'
+      required:
+      - guardians
     BulkMark:
       type: object
       description: |-
@@ -43051,6 +43366,100 @@ components:
           minItems: 1
       required:
       - copy_ids
+    CopyRiderCheck:
+      type: object
+      properties:
+        student_id:
+          type: string
+          format: uuid
+        student_name:
+          type: string
+          readOnly: true
+        admission_number:
+          type: string
+        pickup_stop_name:
+          type: string
+        drop_stop_name:
+          type: string
+          readOnly: true
+        check:
+          $ref: '#/components/schemas/TransportCopyCheckEnum'
+        code:
+          allOf:
+          - $ref: '#/components/schemas/TransportRefusalEnum'
+          nullable: true
+        message:
+          type: string
+          nullable: true
+      required:
+      - admission_number
+      - check
+      - code
+      - drop_stop_name
+      - message
+      - pickup_stop_name
+      - student_id
+      - student_name
+    CopyRiders:
+      type: object
+      properties:
+        route_id:
+          type: string
+          format: uuid
+        source_session_id:
+          type: string
+          format: uuid
+          description: 'Whose riders to copy: those still riding on its last day.
+            It may be over.'
+        academic_session_id:
+          type: string
+          format: uuid
+          description: The session to copy them to.
+        start_date:
+          type: string
+          format: date
+        student_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+          minItems: 1
+      required:
+      - academic_session_id
+      - route_id
+      - source_session_id
+      - start_date
+      - student_ids
+    CopyRidersPreview:
+      type: object
+      properties:
+        start_date:
+          type: string
+          format: date
+        session_start_date:
+          type: string
+          format: date
+          description: The new session's first day. Days ridden before `start_date`
+            are not charged.
+        seats_left:
+          type: integer
+          nullable: true
+          description: 'Free on the busiest day from the start date. Null: no vehicle,
+            so no limit.'
+        unreachable_riders:
+          type: integer
+          description: Riders not listed because the caller may not assign them.
+        riders:
+          type: array
+          items:
+            $ref: '#/components/schemas/CopyRiderCheck'
+      required:
+      - riders
+      - seats_left
+      - session_start_date
+      - start_date
+      - unreachable_riders
     CorrectOdometer:
       type: object
       description: '`POST /vehicle-maintenance/{id}:correct-odometer`.'
@@ -47972,6 +48381,7 @@ components:
           items:
             type: string
             format: uuid
+          maxItems: 200
           minItems: 1
       required:
       - student_ids
@@ -48045,6 +48455,17 @@ components:
       required:
       - by_name
       - expires_at
+    ImportFile:
+      type: object
+      description: 'An import''s multipart body: the file is read once, by the job,
+        and not stored.'
+      properties:
+        file:
+          type: string
+          format: uri
+          description: CSV (UTF-8) or .xlsx, at most 1,000 rows.
+      required:
+      - file
     IncomeVsExpenseReportRow:
       type: object
       description: '`reports.income_vs_expense`: an income or expense account''s net
@@ -48634,7 +49055,7 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/SelectedGuardian'
+            $ref: '#/components/schemas/SelectionItem'
         total:
           type: integer
       required:
@@ -48813,6 +49234,33 @@ components:
           maximum: 365
           minimum: 1
       required:
+      - provider
+    IssueVoucherRun:
+      type: object
+      description: '`POST /vouchers:issue-run`. Provider and validity are the single
+        issue''s own fields.'
+      properties:
+        provider:
+          $ref: '#/components/schemas/VoucherProviderEnum'
+        validity_days:
+          type: integer
+          maximum: 365
+          minimum: 1
+        academic_session_id:
+          type: string
+          format: uuid
+        period_label:
+          type: string
+          maxLength: 40
+        class_id:
+          type: string
+          format: uuid
+        section_id:
+          type: string
+          format: uuid
+      required:
+      - academic_session_id
+      - period_label
       - provider
     IssuedCertificate:
       type: object
@@ -51318,6 +51766,12 @@ components:
           format: uuid
           readOnly: true
           description: users(id); must be a thread participant.
+        sender_name:
+          type: string
+          nullable: true
+          description: First and last name; null for a sender without one, never their
+            email or phone.
+          readOnly: true
         body:
           type: string
           readOnly: true
@@ -51350,6 +51804,7 @@ components:
       - is_internal_note
       - read_by
       - sender_id
+      - sender_name
       - sent_at
       - thread_id
     MessageCreate:
@@ -51527,6 +51982,22 @@ components:
       - expires_in
       - recovery_codes
       - user
+    MfaDisable:
+      type: object
+      description: The caller's password and one factor. A wrong password is refused
+        before any code counts.
+      properties:
+        code:
+          type: string
+          pattern: ^\d{6}$
+        recovery_code:
+          type: string
+          maxLength: 64
+        current_password:
+          type: string
+          writeOnly: true
+      required:
+      - current_password
     MfaEnrollResponse:
       type: object
       description: 'Schema only: the new secret, shown once, and the URI an authenticator
@@ -51541,8 +52012,14 @@ components:
       - secret
     MfaVerify:
       type: object
-      description: 'The challenge and one factor: ``code`` or ``recovery_code``.'
+      description: The challenge and one factor.
       properties:
+        code:
+          type: string
+          pattern: ^\d{6}$
+        recovery_code:
+          type: string
+          maxLength: 64
         return_refresh_token:
           type: boolean
           writeOnly: true
@@ -51550,12 +52027,6 @@ components:
             in the body as `refresh_token` and set no cookie. A browser omits it.'
         mfa_token:
           type: string
-        code:
-          type: string
-          pattern: ^\d{6}$
-        recovery_code:
-          type: string
-          maxLength: 64
       required:
       - mfa_token
     ModeEnum:
@@ -52455,6 +52926,16 @@ components:
       - amount
       - description
       - fee_head
+    OpeningCost:
+      type: object
+      properties:
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          description: The right opening cost.
+      required:
+      - unit_cost
     OrderMatch:
       type: object
       description: Every value but `billed_tax` is net of tax.
@@ -59168,6 +59649,13 @@ components:
           description: Why the route cannot run today as allocated; empty when it
             can. A reader who may not see the driver's record gets `driver_unavailable`
             for any reason about the driver.
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/RouteWarningEnum'
+          readOnly: true
+          description: Expired papers of the route's vehicle. These alone do not stop
+            it running.
         created_at:
           type: string
           format: date-time
@@ -65974,6 +66462,13 @@ components:
           description: Why the route cannot run today as allocated; empty when it
             can. A reader who may not see the driver's record gets `driver_unavailable`
             for any reason about the driver.
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/RouteWarningEnum'
+          readOnly: true
+          description: Expired papers of the route's vehicle. These alone do not stop
+            it running.
         created_at:
           type: string
           format: date-time
@@ -65996,6 +66491,7 @@ components:
       - vehicle_capacity
       - vehicle_id
       - vehicle_registration_no
+      - warnings
     RouteDelayReasonEnum:
       enum:
       - traffic
@@ -66184,6 +66680,14 @@ components:
       - route-utilization
       type: string
       description: '* `route-utilization` - route-utilization'
+    RouteWarningEnum:
+      enum:
+      - vehicle_insurance_expired
+      - vehicle_fitness_expired
+      type: string
+      description: |-
+        * `vehicle_insurance_expired` - Vehicle insurance expired
+        * `vehicle_fitness_expired` - Vehicle fitness certificate expired
     SavePaymentGatewayAccount:
       type: object
       description: |-
@@ -66782,7 +67286,24 @@ components:
           format: uuid
         version:
           type: string
+          maxLength: 64
       required:
+      - id
+      - version
+    SelectionItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: string
+          maxLength: 64
+        has_other_children:
+          type: boolean
+          description: The account also opens a child you cannot see.
+      required:
+      - has_other_children
       - id
       - version
     SendResultsBack:
@@ -67322,6 +67843,162 @@ components:
       - designation_changed
       type: string
       description: '* `designation_changed` - designation_changed'
+    StaffDetail:
+      type: object
+      description: '`GET /staff/{id}`: the record, plus what only the detail screen
+        asks.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        employee_number:
+          type: string
+          maxLength: 32
+        user_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id) — portal account; set only by :invite (ADR-0033).
+        first_name:
+          type: string
+          maxLength: 100
+        last_name:
+          type: string
+          maxLength: 100
+        gender:
+          $ref: '#/components/schemas/GenderEnum'
+        date_of_birth:
+          type: string
+          format: date
+          nullable: true
+        photo_file_id:
+          type: string
+          format: uuid
+          nullable: true
+        photo_url:
+          type: string
+          format: uri
+          readOnly: true
+          nullable: true
+        staff_type:
+          $ref: '#/components/schemas/StaffTypeEnum'
+        campus_id:
+          type: string
+          format: uuid
+        campus_name:
+          type: string
+          readOnly: true
+        department_id:
+          type: string
+          format: uuid
+          nullable: true
+        department_name:
+          type: string
+          readOnly: true
+          nullable: true
+        designation_id:
+          type: string
+          format: uuid
+          nullable: true
+        designation_name:
+          type: string
+          readOnly: true
+          nullable: true
+        reports_to_staff_id:
+          type: string
+          format: uuid
+          nullable: true
+        employment_type:
+          $ref: '#/components/schemas/EmploymentTypeEnum'
+        employment_status:
+          allOf:
+          - $ref: '#/components/schemas/EmploymentStatusEnum'
+          readOnly: true
+        joining_date:
+          type: string
+          format: date
+        exit_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        exit_reason:
+          type: string
+          readOnly: true
+          nullable: true
+        email:
+          nullable: true
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        login_email:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The address the linked account signs in with, which does not
+            follow `email`. Null with no account, or when sensitive_fields_visible
+            is false.
+        phone:
+          type: string
+          maxLength: 32
+        national_id:
+          type: string
+          nullable: true
+          maxLength: 64
+        public_bio:
+          type: string
+          nullable: true
+          description: Opt-in website-published bio (§10).
+        show_on_website:
+          type: boolean
+          description: 'Opt-in: list this person, with photo and bio, on the website.'
+        address:
+          nullable: true
+        custom_fields: {}
+        sensitive_fields_visible:
+          type: boolean
+          readOnly: true
+          description: Whether national_id, date_of_birth, address and exit_reason
+            are shown. When false they are null whatever is stored.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        can_reset_mfa:
+          type: boolean
+          readOnly: true
+          description: Two-factor sign-in is on for this person's login and the caller
+            may reset it with :reset-mfa. False says no more than that.
+      required:
+      - campus_id
+      - campus_name
+      - can_reset_mfa
+      - created_at
+      - department_name
+      - designation_name
+      - employment_status
+      - exit_date
+      - exit_reason
+      - first_name
+      - id
+      - joining_date
+      - last_name
+      - login_email
+      - phone
+      - photo_url
+      - sensitive_fields_visible
+      - staff_type
+      - updated_at
+      - user_id
     StaffDocument:
       type: object
       properties:
@@ -69068,6 +69745,10 @@ components:
         reason:
           type: string
           readOnly: true
+        is_opening:
+          type: boolean
+          readOnly: true
+          description: The opening balance, or a correction of its cost.
         moved_at:
           type: string
           format: date-time
@@ -69083,6 +69764,7 @@ components:
       - campus_id
       - created_by
       - id
+      - is_opening
       - issued_to_staff_id
       - issued_to_staff_name
       - moved_at
@@ -72164,13 +72846,14 @@ components:
         decision_note:
           type: string
           readOnly: true
-          description: Blank for a family.
+          description: Blank for a family, and for a driver or attendant.
         created_by:
           type: string
           format: uuid
           nullable: true
           readOnly: true
-          description: Who asked, and so may not decide it. Null for a family.
+          description: Who asked, and so may not decide it. Null where `decision_note`
+            is blank.
         created_at:
           type: string
           format: date-time
@@ -72219,11 +72902,13 @@ components:
     TransportBulkOutcomeEnum:
       enum:
       - assigned
+      - already_assigned
       - refused
       - not_found
       type: string
       description: |-
         * `assigned` - Assigned
+        * `already_assigned` - Already assigned
         * `refused` - Refused
         * `not_found` - Not found
     TransportCard:
@@ -72235,6 +72920,16 @@ components:
             $ref: '#/components/schemas/PortalRide'
       required:
       - rides
+    TransportCopyCheckEnum:
+      enum:
+      - ready
+      - already_assigned
+      - refused
+      type: string
+      description: |-
+        * `ready` - Will be copied
+        * `already_assigned` - Already assigned
+        * `refused` - Refused
     TransportExpenseCategory:
       type: object
       properties:
@@ -72297,6 +72992,7 @@ components:
       - billed
       - not_yet_invoiced
       - needs_bill_now
+      - no_fee_structure
       - no_fee_set
       - waived
       - over_billed
@@ -72305,6 +73001,7 @@ components:
         * `billed` - Billed
         * `not_yet_invoiced` - Not yet invoiced
         * `needs_bill_now` - Needs Bill now
+        * `no_fee_structure` - No fee structure
         * `no_fee_set` - No fee set
         * `waived` - Waived
         * `over_billed` - Over-billed
@@ -72318,6 +73015,7 @@ components:
       - replaced_too_early
       - overlaps
       - route_full
+      - stop_removed
       type: string
       description: |-
         * `student_not_active` - This student's record is not active.
@@ -72328,6 +73026,7 @@ components:
         * `replaced_too_early` - The new ride must start after the current one did. Delete the current one if it is wrong.
         * `overlaps` - The new ride must start after the previous one ends.
         * `route_full` - Every seat on this route is taken.
+        * `stop_removed` - This student's stop is no longer on the route.
     TransportReportExport:
       type: object
       description: '`POST /transport-reports/{kind}:export`: the same filters, and
@@ -73080,6 +73779,16 @@ components:
         * `bank_branch` - Bank branch
         * `easypaisa` - Easypaisa
         * `jazzcash` - JazzCash
+    VoucherRunPeriod:
+      type: object
+      properties:
+        period_label:
+          type: string
+        invoice_count:
+          type: integer
+      required:
+      - invoice_count
+      - period_label
     VoucherStatusEnum:
       enum:
       - issued

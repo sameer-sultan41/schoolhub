@@ -13,7 +13,7 @@ from django.test import SimpleTestCase, TransactionTestCase
 from django.test.utils import CaptureQueriesContext
 
 from apps.fees_finance import charge_sources, invoicing, services
-from apps.fees_finance.charge_sources import register_charge_source
+from apps.fees_finance.charge_sources import SourceNotes, register_charge_source
 from apps.fees_finance.models import (
     FeeFrequency,
     FeeInvoice,
@@ -99,6 +99,23 @@ class ChargeSourceRegistryTests(SimpleTestCase):
         self.assertEqual(charge_sources.applicable_sources(school), [source])
         self.assertEqual(charge_sources.applicable_sources(uuid.uuid4()), [])
 
+    def test_notes_are_read_even_where_the_source_does_not_apply(self) -> None:
+        isolate_charge_sources(self)
+        notes = SourceNotes(SOURCE_MODULE, lambda run: [("no_head", 4), ("no_price", 0)])
+        register_charge_source(lambda run: [], applies=lambda tenant_id: False, notes=notes)
+        run = charge_sources.ChargeRun(
+            tenant_id=uuid.uuid4(),
+            session_id=uuid.uuid4(),
+            student_ids=(uuid.uuid4(),),
+            window=(SEP, datetime.date(2026, 9, 30)),
+            actor_id=None,
+        )
+
+        self.assertEqual(
+            charge_sources.run_warnings(run),
+            [{"source": SOURCE_MODULE, "code": "no_head", "count": 4}],
+        )
+
 
 class ChargedInvoiceTests(ChargeTestCase):
     def test_rider_gets_one_charge_line_non_rider_none(self) -> None:
@@ -136,6 +153,24 @@ class ChargedInvoiceTests(ChargeTestCase):
         self.assertEqual(second.student_ids, (late.pk,))
         self.assertEqual(second.window, (SEP, datetime.date(2026, 9, 30)))
         self.assertEqual(second.session_id, self.session.pk)
+
+    def test_notes_cover_the_students_already_invoiced(self) -> None:
+        noted: list[charge_sources.ChargeRun] = []
+
+        def notes(run: charge_sources.ChargeRun) -> list[tuple[str, int]]:
+            noted.append(run)
+            return [("missed", len(run.student_ids))]
+
+        isolate_charge_sources(self)
+        register_charge_source(self.rides, notes=SourceNotes(SOURCE_MODULE, notes))
+        structure, _, _ = self.active_structure()
+
+        results = [self.generate(structure) for _ in range(2)]
+
+        self.assertEqual([result["issued"] for result in results], [3, 0])
+        warning = {"source": SOURCE_MODULE, "code": "missed", "count": 3}
+        self.assertEqual([result["warnings"] for result in results], [[warning]] * 2)
+        self.assertEqual({run.window for run in noted}, {(SEP, datetime.date(2026, 9, 30))})
 
     def test_line_posts_to_the_charge_heads_income_account(self) -> None:
         structure, _, _ = self.active_structure()

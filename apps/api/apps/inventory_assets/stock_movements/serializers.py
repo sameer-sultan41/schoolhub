@@ -39,6 +39,7 @@ class StockMovementSerializer(serializers.ModelSerializer):
             "purchase_order_item_id",
             "reference",
             "reason",
+            "is_opening",
             "moved_at",
             "created_by",
         )

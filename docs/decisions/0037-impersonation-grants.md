@@ -93,3 +93,11 @@ moment the grant is released or the operator loses the right to hold it. Decided
   `/login` on their next in-app navigation, including client-side navigations.
 - The tenant-visible impersonation log is deferred (`docs/deferred-work.md`); owners get the
   in-app notice instead.
+
+## Amendment (2026-12-28): a colleague's second factor can't be reset under impersonation
+
+`POST /staff/{id}:reset-mfa` ([ADR-0085](0085-two-step-sign-in-for-school-staff.md)) answers 403
+`impersonation_forbidden`, like the caller's own password and second factor in point 5, and
+`can_reset_mfa` reads `false` in a support session. An operator acting as an owner could otherwise
+take the second factor off any account in the school. Support has its own audited route, the
+`reset_school_user_mfa` command.

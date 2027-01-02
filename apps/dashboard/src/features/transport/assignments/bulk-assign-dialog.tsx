@@ -96,12 +96,18 @@ export function BulkAssignDialog({ open, onOpenChange }: BulkAssignDialogProps) 
   };
 
   if (results) {
+    const names = new Map(
+      (students.data?.items ?? []).map((student) => [
+        student.id,
+        `${student.first_name} ${student.last_name}`,
+      ]),
+    );
     return (
       <BulkAssignResults
         open={open}
         onOpenChange={onOpenChange}
         results={results}
-        students={students.data?.items ?? []}
+        names={names}
         needsApproval={needsApproval}
       />
     );

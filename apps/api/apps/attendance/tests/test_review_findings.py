@@ -36,6 +36,7 @@ from apps.attendance.tests.factories import (
     UserFactory,
     authenticate,
     configure_academic,
+    give_guardian_account,
     grant,
     open_all_week,
 )
@@ -139,8 +140,8 @@ class MarkingTestBase(TestCase):
 
 class SoftDeletedStudentTests(MarkingTestBase):
     def test_a_soft_deleted_student_is_not_markable(self) -> None:
-        """`.alive()` narrows the *enrollment*; nothing cascades the student's
-        own flag, so a deleted student kept a live enrollment and stayed
+        """`.alive()` narrows the *enrollment*, and a student deleted before
+        deletion removed the enrollment can hold a live one. They stayed
         markable — while `roster_enrollments` already excluded them. The roster a
         teacher saw and the roster the validator accepted disagreed."""
         with tenant_context(self.tenant.id):
@@ -179,6 +180,10 @@ class SectionOfRecordTests(MarkingTestBase):
 
 
 class AlertTransitionTests(MarkingTestBase):
+    def setUp(self) -> None:
+        super().setUp()
+        give_guardian_account(self.tenant, self.student)
+
     def test_resubmitting_an_unchanged_register_queues_no_new_alerts(self) -> None:
         """§6 requires retries to be safe, so alerting on *current* status meant
         the module's own idempotency promise re-sent every guardian the same

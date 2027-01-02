@@ -143,7 +143,11 @@ def student_invitation_eligible(user: User) -> bool:
 
 
 def invite_to_portal(
-    *, person: Guardian | Student, actor_id: uuid.UUID, email: str | None = None
+    *,
+    person: Guardian | Student,
+    actor_id: uuid.UUID,
+    email: str | None = None,
+    queue: str | None = None,
 ) -> User:
     """Create or reuse ``person``'s portal account and email them an invitation.
 
@@ -153,14 +157,15 @@ def invite_to_portal(
     comes from ``Guardian.email``. A resend to an account nobody has activated goes to that
     current address, so correcting a mistyped one and resending recovers the invite
     (``readdress_pending_account``). An account that was once active keeps its own address.
+    ``queue`` is ``create_invitation``'s.
     """
     if isinstance(person, Guardian):
-        return _invite_guardian(guardian=person, actor_id=actor_id)
-    return _invite_student(student=person, actor_id=actor_id, email=email)
+        return _invite_guardian(guardian=person, actor_id=actor_id, queue=queue)
+    return _invite_student(student=person, actor_id=actor_id, email=email, queue=queue)
 
 
 @transaction.atomic
-def _invite_guardian(*, guardian: Guardian, actor_id: uuid.UUID) -> User:
+def _invite_guardian(*, guardian: Guardian, actor_id: uuid.UUID, queue: str | None) -> User:
     locked = Guardian.objects.select_for_update().get(pk=guardian.pk)
     return _invite(
         person=locked,
@@ -168,11 +173,14 @@ def _invite_guardian(*, guardian: Guardian, actor_id: uuid.UUID) -> User:
         address=locked.email,
         eligible=lambda: guardian_is_eligible(locked),
         actor_id=actor_id,
+        queue=queue,
     )
 
 
 @transaction.atomic
-def _invite_student(*, student: Student, actor_id: uuid.UUID, email: str | None) -> User:
+def _invite_student(
+    *, student: Student, actor_id: uuid.UUID, email: str | None, queue: str | None
+) -> User:
     locked = Student.objects.select_for_update().get(pk=student.pk)
     return _invite(
         person=locked,
@@ -180,6 +188,7 @@ def _invite_student(*, student: Student, actor_id: uuid.UUID, email: str | None)
         address=email,
         eligible=lambda: student_is_eligible(locked),
         actor_id=actor_id,
+        queue=queue,
     )
 
 
@@ -190,6 +199,7 @@ def _invite(
     address: str | None,
     eligible: Callable[[], bool],
     actor_id: uuid.UUID,
+    queue: str | None,
 ) -> User:
     """The shared steps, on a ``person`` already locked by the caller."""
     tenant_id: uuid.UUID = person.tenant_id
@@ -222,7 +232,7 @@ def _invite(
             raise AlreadyActive()
         readdress_pending_account(user=user, email=resolved)
         _assign_portal_role(user=user, slug=kind, tenant_id=tenant_id)
-        create_invitation(user=user, kind=kind, actor_id=actor_id)
+        create_invitation(user=user, kind=kind, actor_id=actor_id, queue=queue)
         return user
 
     user = create_invited_user(
@@ -238,7 +248,7 @@ def _invite(
     person.updated_by = actor_id
     person.save(update_fields=["user_id", "updated_by", "updated_at"])
 
-    create_invitation(user=user, kind=kind, actor_id=actor_id)
+    create_invitation(user=user, kind=kind, actor_id=actor_id, queue=queue)
     return user
 
 

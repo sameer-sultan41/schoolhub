@@ -19,7 +19,12 @@ from apps.school_organization.tests.factories import (
     SectionFactory,
     TenantFactory,
 )
-from apps.student_management.models import StudentEnrollment, StudentStatus
+from apps.student_management.models import (
+    EnrollmentStatus,
+    Student,
+    StudentEnrollment,
+    StudentStatus,
+)
 from apps.student_management.serializers import (
     EnrollmentHistoryEventSerializer,
     TransferHistoryEventSerializer,
@@ -33,6 +38,7 @@ from apps.student_management.tests.factories import (
     StudentTransferFactory,
 )
 from apps.student_management.tests.test_guardians_documents import StudentManagementAPITestCase
+from core.audit.services import audit_trail
 from core.tenancy.context import tenant_context
 
 
@@ -86,6 +92,30 @@ class EnrollmentTests(StudentManagementAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
         self.assertEqual(response.json()["data"]["status"], "active")
+
+    def test_a_graduate_can_be_enrolled_again_but_no_other_leaver(self) -> None:
+        self.allow("students.enrollment.enroll")
+        self._satisfy_prerequisites()
+
+        for left_as, code, after in (
+            (StudentStatus.WITHDRAWN, 422, StudentStatus.WITHDRAWN),
+            (StudentStatus.TRANSFERRED, 422, StudentStatus.TRANSFERRED),
+            (StudentStatus.GRADUATED, 201, StudentStatus.ACTIVE),
+        ):
+            with self.subTest(left_as):
+                with tenant_context(self.tenant.id):
+                    Student.objects.filter(pk=self.student.pk).update(status=left_as)
+
+                response = self.client.post(
+                    f"/api/v1/students/{self.student.pk}:enroll",
+                    self._enroll_payload(),
+                    format="json",
+                )
+
+                self.assertEqual(response.status_code, code, response.json())
+                with tenant_context(self.tenant.id):
+                    self.student.refresh_from_db()
+                self.assertEqual(self.student.status, after)
 
     def test_enroll_locks_the_student_before_the_section(self) -> None:
         """The order an inter-campus transfer takes them in; the reverse could deadlock with one."""
@@ -151,6 +181,46 @@ class EnrollmentTests(StudentManagementAPITestCase):
         self.assertEqual(
             response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY, response.json()
         )
+
+    def test_deleting_a_student_frees_their_seat_and_roll_number(self) -> None:
+        self.allow("students.enrollment.enroll", "students.student.view", "students.student.delete")
+        self._satisfy_prerequisites()
+        with tenant_context(self.tenant.id):
+            mistaken = StudentFactory(tenant=self.tenant, campus=self.campus)
+            enrollment = StudentEnrollmentFactory(
+                tenant=self.tenant,
+                student=mistaken,
+                academic_session=self.session,
+                school_class=self.school_class,
+                section=self.section,
+                roll_number="7",
+            )
+            ended = StudentEnrollmentFactory(
+                tenant=self.tenant,
+                student=mistaken,
+                academic_session=AcademicSessionFactory(tenant=self.tenant),
+                school_class=self.school_class,
+                section=self.section,
+                status=EnrollmentStatus.PROMOTED,
+            )
+
+        deleted = self.client.delete(f"/api/v1/students/{mistaken.pk}")
+        self.assertEqual(deleted.status_code, status.HTTP_204_NO_CONTENT)
+        response = self.client.post(
+            f"/api/v1/students/{self.student.pk}:enroll",
+            self._enroll_payload(roll_number="7"),
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        with tenant_context(self.tenant.id):
+            enrollment.refresh_from_db()
+            ended.refresh_from_db()
+        self.assertIsNotNone(enrollment.deleted_at)
+        self.assertEqual(enrollment.updated_by, self.user.pk)
+        self.assertIsNone(ended.deleted_at, "a finished year stays as history")
+        entry = audit_trail(tenant_id=self.tenant.pk, instance=mistaken, action="delete").get()
+        self.assertEqual(entry.after, {"removed_enrollment_ids": [str(enrollment.pk)]})
 
     def test_enroll_over_capacity_with_override_reason_requires_admin_permission(self) -> None:
         self.allow("students.enrollment.enroll")

@@ -67,6 +67,7 @@ __all__ = [
     "configure_academic",
     "disable_feature",
     "enable_feature",
+    "give_guardian_account",
     "grant",
     "holiday",
     "open_all_week",
@@ -102,6 +103,16 @@ def open_all_week(tenant) -> None:
     See MARKING_DATE: the fixtures mark today, and today is not always a weekday.
     """
     configure_academic(tenant, working_days=[0, 1, 2, 3, 4, 5, 6])
+
+
+def give_guardian_account(tenant, *students) -> None:
+    """Link each student to a guardian who has a portal account, so an alert can reach someone."""
+    with tenant_context(tenant.id):
+        for student in students:
+            guardian = GuardianFactory(tenant=tenant, user_id=UserFactory(tenant=tenant).pk)
+            StudentGuardianFactory(
+                tenant=tenant, student=student, guardian=guardian, has_portal_access=True
+            )
 
 
 def holiday(start: str, name: str, end: str | None = None, campus_id=None) -> dict:

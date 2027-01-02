@@ -1,4 +1,5 @@
 import {
+  correctOpeningCost,
   createStockItem,
   fetchOrderableStockItems,
   fetchStockItem,
@@ -6,6 +7,7 @@ import {
   fetchStockPurchasePage,
   fetchTransferTargets,
   setStockItemStatus,
+  triggerStockItemImport,
   updateStockItem,
 } from "./stock-items-service";
 
@@ -16,6 +18,8 @@ export const StockItemsService = {
   createStockItem,
   updateStockItem,
   setStockItemStatus,
+  correctOpeningCost,
+  triggerStockItemImport,
   fetchStockPurchasePage,
   fetchTransferTargets,
 };

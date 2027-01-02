@@ -11,14 +11,15 @@ export const ATTENDANCE_STATUS_LABEL_KEY: Record<AttendanceStatus, `status.${Att
   on_leave: "status.on_leave",
 };
 
-/** The calendar cell fill for each status: theme tokens only. */
+/** The fill for each status, on the calendar cell itself: a calendar with nothing to click renders
+ * no day buttons. Also the legend's swatch. Theme tokens only. */
 export const ATTENDANCE_STATUS_DAY_CLASS: Record<AttendanceStatus, string> = {
-  present: "[&>button]:bg-success [&>button]:text-success-foreground",
-  absent: "[&>button]:bg-destructive [&>button]:text-destructive-foreground",
-  late: "[&>button]:bg-warning [&>button]:text-warning-foreground",
-  half_day: "[&>button]:bg-warning [&>button]:text-warning-foreground",
-  excused: "[&>button]:bg-secondary [&>button]:text-secondary-foreground",
-  on_leave: "[&>button]:bg-rose [&>button]:text-rose-foreground",
+  present: "bg-success text-success-foreground",
+  absent: "bg-destructive text-destructive-foreground",
+  late: "bg-warning text-warning-foreground",
+  half_day: "bg-warning text-warning-foreground",
+  excused: "bg-info text-info-foreground",
+  on_leave: "bg-rose text-rose-foreground",
 };
 
 /** The status a day shows when it has several rows (period mode): the most concerning one. */

@@ -97,7 +97,12 @@ def invite_staff(*, staff: Staff, roles: list[RoleGrant], actor: Actor) -> Staff
         else:
             # A blank address changes nothing: the link goes where the first one went.
             if (staff.email or "").strip() not in ("", user.email):
-                assert_covers_held_roles(user, actor=actor)
+                assert_covers_held_roles(
+                    user,
+                    actor=actor,
+                    refusal="This account holds a role with permissions you don't hold yourself, "
+                    "so you can't send its invitation to another address.",
+                )
             readdress_pending_account(user=user, email=staff.email)
         create_invitation(user=user, kind=InvitationKind.STAFF, actor_id=actor_id)
         return staff

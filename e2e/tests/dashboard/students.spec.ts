@@ -9,7 +9,7 @@ import {
 } from "@/mocks";
 
 /**
- * The `/students` directory's add / withdraw journeys, plus a permission-gating check,
+ * The `/students` directory's add / withdraw / delete journeys, plus a permission-gating check,
  * against a stubbed API.
  *
  * What this proves is the dashboard's half: the dialogs send the right request and the
@@ -106,6 +106,71 @@ test.describe("students directory", () => {
     await page.getByRole("checkbox", { name: /^all$/i }).click();
     await expect(studentsPage.row("Ayesha Khan").getByText(/withdrawn/i)).toBeVisible();
     await expect(studentsPage.rowAction("Ayesha Khan", "Withdraw")).toHaveCount(0);
+  });
+});
+
+test.describe("deleting a student added by mistake", () => {
+  test.use({
+    authUser: buildUser({
+      permissions: [
+        ...SCHOOL_ADMIN_PERMISSIONS,
+        "students.student.withdraw",
+        "students.student.delete",
+      ],
+    }),
+  });
+
+  const students = [
+    buildStudent({ id: "student-0001", first_name: "Ayesha", last_name: "Khan" }),
+    buildStudent({ id: "student-0002", first_name: "Bilal", last_name: "Ahmed" }),
+  ];
+
+  test("removes them from the directory", async ({
+    page,
+    signedIn: _signedIn,
+    mockApi,
+    studentsPage,
+  }) => {
+    mockApi.use(schoolOrganizationModule({ campuses, houses: [] }), studentsModule({ students }));
+    await studentsPage.goto();
+    await studentsPage.rowAction("Ayesha Khan", "Delete").click();
+    const dialog = studentsPage.deleteDialog("Ayesha Khan");
+    await expect(dialog).toContainText("use Withdraw instead");
+
+    const deleted = page.waitForRequest(
+      (r) => r.method() === "DELETE" && r.url().endsWith("/students/student-0001"),
+    );
+    await dialog.getByRole("button", { name: "Delete" }).click();
+    await deleted;
+
+    await expect(page.getByText("Ayesha Khan deleted.")).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await expect(studentsPage.row("Ayesha Khan")).toHaveCount(0);
+    await expect(studentsPage.row("Bilal Ahmed")).toBeVisible();
+  });
+
+  test("shows what they still owe, and keeps them", async ({
+    signedIn: _signedIn,
+    mockApi,
+    studentsPage,
+  }) => {
+    mockApi.use(
+      schoolOrganizationModule({ campuses, houses: [] }),
+      studentsModule({
+        students,
+        deleteBlocker: "1 fee invoice not fully paid, 4500.00 still owed",
+      }),
+    );
+    await studentsPage.goto();
+    await studentsPage.rowAction("Ayesha Khan", "Delete").click();
+    const dialog = studentsPage.deleteDialog("Ayesha Khan");
+    await dialog.getByRole("button", { name: "Delete" }).click();
+
+    await expect(dialog).toContainText(
+      "Cannot delete this student: 1 fee invoice not fully paid, 4500.00 still owed.",
+    );
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(studentsPage.row("Ayesha Khan")).toBeVisible();
   });
 });
 

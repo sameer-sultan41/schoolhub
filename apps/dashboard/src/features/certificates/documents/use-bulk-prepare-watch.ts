@@ -3,8 +3,7 @@
 import { useEffect, useEffectEvent } from "react";
 
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
-import { useJobPolling } from "@/hooks/use-job-polling";
-import { ApiError } from "@/services";
+import { isPollRefused as wasPollRefused, useJobPolling } from "@/hooks/use-job-polling";
 import { CERTIFICATE_JOBS_MODULE } from "@/services/modules/certificate-documents/certificate-documents-constant";
 import { CERTIFICATES_QUERY_MODULE } from "@/services/modules/certificates/certificates-constant";
 
@@ -13,7 +12,7 @@ export function useBulkPrepareWatch(jobId: string) {
   const invalidate = useInvalidateModule(CERTIFICATES_QUERY_MODULE);
   const { job, isTimedOut, isError, error, resume } = useJobPolling(CERTIFICATE_JOBS_MODULE, jobId);
   const hasEnded = job?.status === "succeeded" || job?.status === "failed";
-  const isPollRefused = isError && !(error instanceof ApiError && error.isTransient);
+  const isPollRefused = wasPollRefused({ isError, error });
 
   const reloadDocuments = useEffectEvent(() => {
     invalidate();

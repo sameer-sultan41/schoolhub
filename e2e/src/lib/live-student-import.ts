@@ -54,6 +54,35 @@ export interface ImportFile {
   file: { name: string; mimeType: string; buffer: Buffer };
 }
 
+type ImportColumn =
+  | "admission_number"
+  | "first_name"
+  | "last_name"
+  | "date_of_birth"
+  | "gender"
+  | "campus_code"
+  | "admission_date"
+  | "class"
+  | "section"
+  | "guardian_relationship"
+  | "guardian_first_name"
+  | "guardian_last_name"
+  | "guardian_phone"
+  | "guardian_email";
+
+export type ImportRow = Partial<Record<ImportColumn, string>>;
+
+/** The upload holding `rows`, with a column for every value any of them has. */
+export function studentsCsv(rows: ImportRow[]): ImportFile["file"] {
+  const columns = [...new Set(rows.flatMap((row) => Object.keys(row) as ImportColumn[]))];
+  const lines = [columns, ...rows.map((row) => columns.map((column) => row[column] ?? ""))];
+  return {
+    name: "students.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(lines.map((line) => line.join(",")).join("\n")),
+  };
+}
+
 /**
  * Four rows: two siblings with one mother, a student with an Urdu name and a typed admission
  * number, and one with an impossible birth date. Every name is invented and run-unique.
@@ -73,7 +102,7 @@ export function buildImportFile(placement: ImportPlacement): ImportFile {
   };
   const mother = { guardian_first_name: "Hina", guardian_phone: "0300 5550101" };
   const otherMother = { guardian_first_name: "Rabia", guardian_phone: "0300 5550102" };
-  const rows: Record<string, string>[] = [
+  const rows: ImportRow[] = [
     { ...common, ...mother, first_name: "Amna", date_of_birth: "2014-03-25", gender: "female" },
     { ...common, ...mother, first_name: "Bilal", date_of_birth: "2015-07-09", gender: "male" },
     {
@@ -92,18 +121,54 @@ export function buildImportFile(placement: ImportPlacement): ImportFile {
       gender: "male",
     },
   ];
-  const columns = ["admission_number", ...Object.keys(rows[0] ?? {})];
-  const lines = [columns, ...rows.map((row) => columns.map((column) => row[column] ?? ""))];
   return {
     familyName,
     admissionNumber,
     siblings: [`Amna ${familyName}`, `Bilal ${familyName}`],
     urduStudent: `${URDU_FIRST_NAME} ${familyName}`,
-    file: {
-      name: "students.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from(lines.map((line) => line.join(",")).join("\n")),
-    },
+    file: studentsCsv(rows),
+  };
+}
+
+export interface ParentsFile {
+  /** Shared by every parent's last name. */
+  familyName: string;
+  /** Two parents were typed with the one address. */
+  sharing: [string, string];
+  /** A free address to give the second of them. */
+  ownEmail: string;
+  file: ImportFile["file"];
+}
+
+/** Three students with a parent each: one with an email of their own, two sharing one. */
+export function buildParentsFile(placement: ImportPlacement): ParentsFile {
+  const tag = uniqueTag();
+  const familyName = `Parent ${tag}`;
+  const address = (name: string) => `${name}.${tag}@example.test`.toLowerCase();
+  const rows = [
+    { child: "Amna", parent: "Hina", phone: "0300 5550201", email: address("hina") },
+    { child: "Bilal", parent: "Rabia", phone: "0300 5550202", email: address("family") },
+    { child: "Danish", parent: "Omar", phone: "0300 5550203", email: address("family") },
+  ].map(({ child, parent, phone, email }) => ({
+    first_name: child,
+    last_name: familyName,
+    date_of_birth: "2015-07-09",
+    gender: "female",
+    admission_date: ADMITTED,
+    campus_code: placement.campusCode,
+    class: placement.className,
+    section: placement.sectionName,
+    guardian_relationship: "legal_guardian",
+    guardian_first_name: parent,
+    guardian_last_name: familyName,
+    guardian_phone: phone,
+    guardian_email: email,
+  }));
+  return {
+    familyName,
+    sharing: [`Rabia ${familyName}`, `Omar ${familyName}`],
+    ownEmail: address("omar"),
+    file: studentsCsv(rows),
   };
 }
 

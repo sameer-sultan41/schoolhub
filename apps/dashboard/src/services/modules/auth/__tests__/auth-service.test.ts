@@ -153,6 +153,18 @@ describe("AuthService", () => {
       expect(hasPendingMfaChallenge()).toBe(false);
     });
 
+    it("turns it off with the password and a code, through the API itself", async () => {
+      const { disableMfa } = await import("../auth-service");
+      mockPost.mockResolvedValueOnce({ data: undefined });
+
+      await disableMfa({ current_password: "secret", code: "123456" });
+
+      expect(mockPost).toHaveBeenCalledWith("/auth/mfa:disable", {
+        current_password: "secret",
+        code: "123456",
+      });
+    });
+
     it("refreshes an expired access token before confirming, since the auth proxy can't", async () => {
       const { confirmMfa } = await import("../auth-service");
       const { accessTokenStore } = await import("@/lib/auth");

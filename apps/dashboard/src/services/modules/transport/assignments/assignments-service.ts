@@ -11,6 +11,9 @@ import type {
   AssignTransportInput,
   BulkAssignInput,
   BulkAssignResult,
+  CopyRidersInput,
+  CopyRidersPreview,
+  CopyRidersQuery,
 } from "./assignments-type";
 
 /** Students' rides (`/student-transport-assignments`), reached through
@@ -40,6 +43,24 @@ export async function assignTransport(
 export async function bulkAssignTransport(input: BulkAssignInput): Promise<BulkAssignResult[]> {
   const { data } = await apiClient.post<ApiSchemas["BulkAssignResult"]>(
     endpoints.transportAssignments.bulkAssign,
+    input,
+  );
+  return data.results;
+}
+
+/** Who rode a route when a session ended, and whether each can have the same ride in the next. */
+export async function fetchCopyRidersPreview(query: CopyRidersQuery): Promise<CopyRidersPreview> {
+  const { data } = await apiClient.get<CopyRidersPreview>(
+    endpoints.transportAssignments.copyRiders,
+    { query },
+  );
+  return data;
+}
+
+/** One result for each student, as a bulk run's. A student already copied is left as they are. */
+export async function copyRiders(input: CopyRidersInput): Promise<BulkAssignResult[]> {
+  const { data } = await apiClient.post<ApiSchemas["BulkAssignResult"]>(
+    endpoints.transportAssignments.copyRiders,
     input,
   );
   return data.results;

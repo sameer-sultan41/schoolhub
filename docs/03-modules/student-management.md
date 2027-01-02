@@ -46,7 +46,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `students.withdrawal.approve` | Approve withdrawal after clearance checks | `principal`, `school_owner` |
 | `students.document.view` / `.create` / `.verify` / `.delete` | Manage & verify student documents | `school_admin`, `admission_staff`; view & verify also `principal` (dev/e2e-seeded tenants only — see docs/deferred-work.md) |
 | `students.guardian.view` / `.create` / `.update` | Manage guardians & links | `school_admin`, `admission_staff`; `reception`, `principal` (view) |
-| `students.portal-account.invite` | Invite a guardian or student to the portal by email, or resend the invitation | `school_admin`, `principal` |
+| `students.portal-account.invite` | Invite a guardian or student to the portal by email, or resend the invitation; also review the guardians and invite the chosen ones at once | `school_admin`, `principal` |
 | `students.id-card.generate` | Generate student ID cards (single/batch) | `school_admin`, `it_admin` |
 
 ## 5. Main Features
@@ -66,6 +66,8 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 
 - **Registration:** duplicate detection on create/import (name + DOB + guardian phone fuzzy match) with override + reason; photo upload with size/type validation; sensitive-field visibility rules (medical notes limited to admins + class teacher) *(recommendation)*.
 - **Enrollment & ID:** one active enrollment per student per session; roll-number auto-assignment (alphabetical or manual) unique within section; admission-number sequence gaps never reused; batch ID-card generation as a background job producing a merged PDF.
+
+**ID cards (as shipped).** One card per A4 page: the school's logo (left out when there is none) and name, the student's photo, name, admission number, current class and section (left out with no active enrolment), campus and QR code. The photo and logo are read from storage by the server, only when the file is this school's own `student.photo` or `school.logo` upload, and scaled down before they go into the PDF. A missing or unreadable photo prints a neutral placeholder and never fails the batch; an unreadable logo leaves the name alone, and either is logged. The job result carries `count` and `unreadable_photos` (students with a photo on record whose card has the placeholder), and the dashboard names the second when it is not zero. One request takes up to 200 students (`ID_CARDS_MAX`) and is audited (`generate`, with the job and the number of students). Names wrap rather than being cut, and Urdu names print in Noto Naskh Arabic. The code is `student_management/id_cards/rendering.py`, with the image reading in `core/documents/images.py`.
 
 **Implementation note (as shipped):** the ID-card template carries a QR code only (encoding `{tenant_id}:{admission_number}`), no barcode — there is no verification endpoint yet to resolve either against, and api-architecture.md §17 does not mandate both appear on one card. `POST /student-imports` requires the template's exact column headers (§9 and `student_imports/columns.py`) — mapping arbitrary legacy headers is not built; `gender` is matched case-insensitively against `male|female|other|unspecified`; each date and over-length column is reported against its own field. `POST /student-exports` is not record-scope-narrowed (it exports every tenant student); `students.student.export` is admin-only in practice, so this has not needed a per-caller filter yet.
 - **Transfers:** inter-campus keeps the student record, moves campus + section; outbound sets status `transferred` and feeds certificate issuance.
@@ -108,7 +110,9 @@ flowchart TD
 
 Transfers follow the same shape (`requested → approved/rejected → completed`), with inter-campus transfers additionally re-allocating section and outbound transfers ending in status `transferred` plus certificate issuance. When two people decide on one transfer at the same moment, the first decision stands and the second gets a 409 naming it. Deciding on or completing a transfer whose student record was deleted is a 404.
 
-**Implementation note (as shipped):** no `student_withdrawals` entity exists — withdrawal is a single audited `POST /api/v1/students/{id}:withdraw` (`students.student.withdraw`), not a separate initiate/approve pair. It is blocked while clearance blockers are non-empty; a caller who both passes `waive_clearance` and holds `students.withdrawal.approve` with a record scope reaching that student may override. That one refusal carries `meta.reason` = `clearance_blocked`, so a client can tell it from a refusal a waiver would not change. The default `principal` role holds both keys the waiver needs; `school_admin` cannot waive. Two modules check clearance today. The library blocks on an unreturned book or an unsettled fine, and the message names the books and gives the fines' total. Finance blocks on any issued invoice with a balance, due yet or not, and the message gives the number of invoices and what is still owed; a fine or charge not invoiced yet does not block. A library fine already on an invoice appears in both messages and is one debt. Each check is skipped while its module is switched off. Transport never blocks a withdrawal: its exit step ends every ride and rejects a waiting request. A rider holds nothing that has to come back, so a blocker would only force a waiver for every leaving rider; unpaid transport fees are ordinary fees, for finance's check to cover. Other modules add a check through `apps/student_management/exit_hooks.py` (`register_clearance_check`), and a step that runs when a student leaves through `register_exit_handler`; this module never imports them ([ADR-0045](../decisions/0045-library-fines-and-clearance.md)). An outgoing transfer and a graduation run the exit steps but no clearance check, so an open loan, an unsettled library fine or an unpaid invoice does not stop them. An inter-campus transfer runs neither. `DELETE /api/v1/students/{id}` is refused with 409 while a clearance check finds something, has no waiver, and otherwise runs the exit steps. `:cancel` is not implemented for transfers (only `:approve`/`:reject`/`:complete`), and `incoming` transfers have no defined execution workflow — completing one is a status-only change.
+**Implementation note (as shipped):** no `student_withdrawals` entity exists — withdrawal is a single audited `POST /api/v1/students/{id}:withdraw` (`students.student.withdraw`), not a separate initiate/approve pair. It is blocked while clearance blockers are non-empty; a caller who both passes `waive_clearance` and holds `students.withdrawal.approve` with a record scope reaching that student may override. That one refusal carries `meta.reason` = `clearance_blocked`, so a client can tell it from a refusal a waiver would not change. The default `principal` role holds both keys the waiver needs; `school_admin` cannot waive. Two modules check clearance today. The library blocks on an unreturned book or an unsettled fine, and the message names the books and gives the fines' total. Finance blocks on any issued invoice with a balance, due yet or not, and the message gives the number of invoices and what is still owed; a fine or charge not invoiced yet does not block. A library fine already on an invoice appears in both messages and is one debt. Each check is skipped while its module is switched off. Transport never blocks a withdrawal: its exit step ends every ride and rejects a waiting request. A rider holds nothing that has to come back, so a blocker would only force a waiver for every leaving rider; unpaid transport fees are ordinary fees, for finance's check to cover. Other modules add a check through `apps/student_management/exit_hooks.py` (`register_clearance_check`), and a step that runs when a student leaves through `register_exit_handler`; this module never imports them ([ADR-0045](../decisions/0045-library-fines-and-clearance.md)). An outgoing transfer and a graduation run the exit steps but no clearance check, so an open loan, an unsettled library fine or an unpaid invoice does not stop them. An inter-campus transfer runs neither. `DELETE /api/v1/students/{id}` is for a record added by mistake. It is refused with 409 while a clearance check finds something, has no waiver, and otherwise runs the exit steps, ends portal accounts and removes the active enrollment, which frees the seat and the roll number. Ended enrollments and guardian links stay, and the audit entry lists the removed enrollment. A transport month not invoiced yet does not block the deletion and cannot be billed afterwards, so bill the student first. `:cancel` is not implemented for transfers (only `:approve`/`:reject`/`:complete`), and `incoming` transfers have no defined execution workflow — completing one is a status-only change.
+
+**Graduation (as shipped).** Executing a promotion batch sets a graduate's status to `graduated`, unless they are still enrolled in another session. A graduate is not a current student: they are outside the default directory list, the plan's student count, class rosters, fee runs, transport and library membership, and announcements narrowed by campus or house. Their record, results, certificates, invoices and one-off bills stay reachable. There are two ways back to `active`: reverting the batch ([`academics.md`](academics.md) §16), or enrolling the student again with `:enroll`. Revert is all or nothing, and `:enroll` works only for another session, because a student has one enrolment per session. Both count towards the plan's limit (409 `quota_exceeded`), and neither restores the portal account, library membership or transport that leaving ended. A withdrawn or transferred student still cannot be enrolled again. Migration `0009_graduated_students` set the status for students who had already graduated, judged by their latest enrolment. It leaves out students whose graduation had already been reverted.
 
 ## 8. User Journeys
 
@@ -132,7 +136,7 @@ Transfers follow the same shape (`requested → approved/rejected → completed`
 - **Students:** a row whose student is already at the school is skipped (same admission number, name and birth date; or, without a number, same name and birth date), so importing a file again adds nobody. A student at a campus the importer cannot reach gets one message whatever number the row has.
 - **Admission numbers:** a typed number is kept, and automatic numbers continue after it. A number typed anywhere in the file is never given to another row. A filler such as `N/A` or `0` is refused.
 - **Class and section:** the student joins the chosen academic year (default: the current one, or the only open one) on the admission date, or on the year's first day if that is later. A full or unknown section refuses the row; the import never creates sections or overrides capacity.
-- **Invitations:** none are sent. Guardians are invited one at a time after review (§7).
+- **Invitations:** none are sent. The finished import links to the screen where parents are checked and invited (§20, bulk portal invitations).
 - **Limits:** 5 MB and 5,000 rows a file. The plan limit leaves out rows with a bad cell, students already at the school and repeats within the file.
 - **Headings:** an unknown heading is a note on row 1, and its column is ignored.
 
@@ -216,7 +220,8 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `POST /api/v1/student-exports/{job_id}:download` (`students.student.export`) · `POST /api/v1/id-card-batches/{job_id}:download` (`students.id-card.generate`) — a signed link to the finished file, for the person who started the job ([ADR-0060](../decisions/0060-file-purposes-closed-by-default.md)). No student file is served by `/files`, and a document can be attached only by the person who uploaded its file.
 - `POST /api/v1/guardians/{id}:invite` (no body; the guardian's email on file, a 400 on `email` when there is none) · `POST /api/v1/students/{id}:invite` (`{email}` required: a student has no email column) — under `students.portal-account.invite`, `Idempotency-Key` supported, `{data: {portal_status}}` back. 409 `portal_disabled` (`module.parent_portal` off), `email_in_use`, `already_active` or `not_eligible`. Students and guardians carry a read-only `portal_status` (`none`, `invited`, `expired`, `send_failed`, `active`, `inactive`) and a read-only `user_id` ([ADR-0033](../decisions/0033-account-invitations-and-auth-email.md)).
 
-- `GET /api/v1/guardian-invitations` — the review list before a bulk invitation: each guardian's email, the children you can see (each with `has_portal_access`), `state` (`ready`, `resend`, `problem`, `invited`, `active`, `inactive`), `problem` (`no_email`, `not_eligible`, `email_in_use`, `email_shared`) and an opaque `version` of what was reviewed. Filters: `state`, `problem`, `campus_id`, `class_id`, `section_id`, `search`. `GET …/summary` takes the same filters except `state` and `problem`, and counts each of those; `GET …/selection` returns `{items: [{id, version}], total}` for every match that can be invited, at most 5,000 (422 above). All need `students.portal-account.invite`, and show only guardians and children within the scope of that key and of `students.guardian.view`.
+- `GET /api/v1/guardian-invitations` — the review list before a bulk invitation: each guardian's email, the children you can see (each with `has_portal_access`), `state` (`ready`, `resend`, `problem`, `invited`, `active`, `inactive`), `problem` (`no_email`, `not_eligible`, `email_in_use`, `email_shared`) and an opaque `version` of what was reviewed. Filters: `state`, `problem`, `campus_id`, `class_id`, `section_id`, `search`. `GET …/summary` takes the same filters except `state` and `problem`, and counts each of those; `GET …/selection` returns `{items: [{id, version, has_other_children}], total}` for every match that can be invited, at most 5,000 (422 above). All need `students.portal-account.invite`, and show only guardians and children within the scope of that key and of `students.guardian.view`.
+- `POST /api/v1/guardian-invitations:bulk-send` — `{guardians: [{id, version}]}` from the review list, 1 to 5,000, with an `Idempotency-Key`. 202 and a job; 409 `portal_disabled` before one exists. Each guardian is checked again and committed alone ([ADR-0073](../decisions/0073-bulk-portal-invitations.md)). The result has `total`, `invited`, `skipped`, `failed`, `not_attempted`, `reasons` (a count per code) and at most 500 `rows` (`guardian_id`, `code`). Codes: the four problems, `changed`, `already_invited`, `already_active`, `inactive`, `not_found`, `not_delivered`, `failed`. The job stops if the sender loses access, a module is turned off or the email queue is down.
 
 ## 17. Integration Requirements
 
@@ -232,7 +237,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 | academics | inbound | Approved promotion batches executed as enrollment transitions |
 | attendance / examinations | outbound | Student + enrollment identity for marking and results |
 | fees-finance | both | Enrollment triggers fee schedules; unpaid invoices block withdrawal and deletion, through `exit_hooks.py` |
-| library / transport / inventory-assets | both | Membership/assignments; clearance checks at withdrawal and deletion, through `exit_hooks.py` (the library blocks, and also suspends the membership; transport ends the ride and never blocks) |
+| library / transport / inventory-assets | both | Membership/assignments; clearance checks at withdrawal and deletion, through `exit_hooks.py` (the library blocks, and also suspends the membership; transport ends the ride on the recorded leaving date and never blocks) |
 | parent-portal / communication | outbound | Profile data, guardian links, consent flags |
 | certificates & documents module | outbound | Transfer/character/bonafide certificate issuance from student data |
 
@@ -287,11 +292,9 @@ pre-existing test coverage gaps (guardian search/list, a single link's retrieve,
 PATCH, and emergency contacts' cross-tenant isolation) plus two more the review rounds surfaced
 (a foreign-tenant guardian link read, and the guardian-link duplicate-conflict response).
 
-The backend's own `emergency_contacts/`, `guardians/`, `student_guardians/` and `transfers/`
-packages exist but are not wired into `urls.py` — a separate, backend-only follow-up. Phase 3's
-own `student_id` filter and `StudentFilterSet` fix went into the real, wired root
-`filters.py`/`views.py`; the unwired `transfers/filters.py` received neither and remains the
-same drift this note already flags.
+The backend serves all of these from the app root's `views.py`, `serializers.py`, `filters.py` and
+`services.py`. The unrouted per-resource copies were deleted; `guardians/` keeps only the shared
+`create_guardian` service.
 
 **Dashboard, Phase 3 (as shipped).** `StudentDetailSheet` gains a fifth tab (labeled "History" —
 `tabs.history`), orchestrating enrollment and transfers together: a current-enrollment card (or
@@ -398,6 +401,12 @@ back to page 1, and a link to a page past the end gets the API's 404 and lands o
 selection, the dialogs and the detail sheet stay local, and the requests the directory sends are
 unchanged. Mocked Playwright coverage is `e2e/tests/dashboard/list-url-state.spec.ts`.
 
+**Dashboard, deleting a student (as shipped).** A holder of `students.student.delete` gets
+**Delete** in the row and in the detail sheet, for a student of any status. The confirm
+(`DeleteStudentDialog`) says it is for a record added by mistake and names **Withdraw** for a
+student who has left. A refusal, such as unpaid invoices, shows the server's own sentence in the
+open dialog. A deletion closes it and refreshes the directory and the dashboard home counts.
+
 **Portal accounts (as shipped, account-invitations PR A).** A guardian or student gets a portal
 login only through `:invite` ([ADR-0033](../decisions/0033-account-invitations-and-auth-email.md)):
 the `portal_accounts/` package creates an inactive account with the tenant's `guardian` or
@@ -421,6 +430,30 @@ Guardians tab, which needs `students.guardian.view`; `principal` holds that key 
 so principals see the Guardians tab and the guardian invite button. The 409 codes are mapped by string
 (they are not in `API_ERROR_CODES`, the `audience_changed` precedent). Mocked Playwright coverage
 is `e2e/tests/dashboard/account-invitations.spec.ts`; what was left out is in `deferred-work.md`.
+
+**Bulk portal invitations (as shipped).** `/students/invitations`
+([ADR-0073](../decisions/0073-bulk-portal-invitations.md)) lists every guardian in one of six tabs:
+ready to invite, to send again, needs a fix, invited, active, access ended. Holders of
+`students.portal-account.invite` and `students.guardian.view` reach it from the **Parent invitations** button on `/students`, or
+from a finished student import.
+
+- **Nothing is sent without a person choosing it.** Only guardians who can be invited have a
+  checkbox. The ticks last across pages, and **Select all** takes everyone the filters match, up to
+  5,000. Changing a filter clears them.
+- **What is sent is what was checked.** Each tick keeps the row's `version`. A guardian who was
+  edited, or whose row is seen to have changed, loses the tick, and **Select all** leaves them out
+  and says so. The job checks each version again, and reports the ones it skips.
+- **The confirmation** says that each parent will see their children's records, and how many of them
+  also have a child the sender cannot open (`has_other_children` in `/selection`).
+- **Fixing a row:** **Edit** opens the guardian's own form, for holders of
+  `students.guardian.update`. A principal does not hold it, so the row says to ask a school admin.
+  A guardian whose child has no portal access opens the child's record instead.
+- **The result** counts the invited and gives a reason for each group left out. It survives a
+  reload in the same tab. After an hour without an end, the card says it can't tell whether the job
+  is still going, and can be dismissed.
+
+Mocked Playwright coverage is `e2e/tests/dashboard/guardian-invitations.spec.ts`. The live journey
+is `e2e/tests/live/portal-invitations-journey.spec.ts`.
 
 **Guardian create has one write path.** `guardians/services.py`'s `create_guardian` writes
 every new guardian: the routed `GuardianViewSet.perform_create` (`views.py`) calls it after the

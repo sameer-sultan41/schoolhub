@@ -4,6 +4,7 @@ import type { Page } from "@schoolhub/types";
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
 import type { JobAccepted } from "@/services/modules/jobs/jobs-service";
+import { startSpreadsheetImport } from "@/services/shared/inventory";
 import { toAssetQueryParams } from "./assets-helper";
 import type {
   AssetDisposalOutcome,
@@ -69,10 +70,7 @@ export async function recoverAsset(id: string, reason: string): Promise<void> {
 }
 
 export async function triggerAssetImport(file: File): Promise<{ jobId: string }> {
-  const body = new FormData();
-  body.append("file", file);
-  const { data } = await apiClient.post<JobAccepted>(paths.import, body);
-  return { jobId: data.job_id };
+  return startSpreadsheetImport(apiClient, paths.import, file);
 }
 
 export async function triggerLabelPrint(assetIds: readonly string[]): Promise<{ jobId: string }> {

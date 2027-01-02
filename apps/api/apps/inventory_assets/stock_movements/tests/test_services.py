@@ -217,6 +217,25 @@ class AppendOnlyTests(LedgerTestCase):
                     moved_at=timezone.now(),
                 )
 
+    def test_only_an_adjustment_is_opening_stock(self) -> None:
+        with self.refused("movement_type"):
+            self.post(self.item, "purchase_in", 1, unit_price="5", is_opening=True)
+        with (
+            tenant_context(self.tenant.id),
+            self.assertRaisesRegex(IntegrityError, "stock_movements_opening_type"),
+            transaction.atomic(),
+        ):
+            StockMovement.objects.create(
+                tenant=self.tenant,
+                stock_item=self.item,
+                movement_type="return_in",
+                quantity=1,
+                quantity_delta=1,
+                balance_after=1,
+                moved_at=timezone.now(),
+                is_opening=True,
+            )
+
     def test_only_a_purchase_names_an_order_line(self) -> None:
         item = stock_item(self.tenant, quantity=5)
         line = self.order_line(purchase_order(self.tenant, lines=[{"stock_item": item}]))

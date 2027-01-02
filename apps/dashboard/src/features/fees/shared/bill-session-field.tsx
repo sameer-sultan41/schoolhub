@@ -13,10 +13,13 @@ import { FormSelectField } from "@/components/form-select-field";
 export function BillSessionField<TFieldValues extends FieldValues>({
   form,
   name,
+  onPick,
 }: {
   form: UseFormReturn<TFieldValues>;
   /** A string field: the picked session's id. */
   name: Path<TFieldValues>;
+  /** Runs after a session is picked, for a field that depends on it. */
+  onPick?: () => void;
 }) {
   const t = useTranslations("fees.charges.bill");
   const { sessions, session, isError } = useAcademicSession("");
@@ -44,6 +47,7 @@ export function BillSessionField<TFieldValues extends FieldValues>({
         placeholder={t("chooseSession")}
         options={sessions ?? []}
         disabled={!sessions}
+        onPick={onPick}
       />
     </>
   );

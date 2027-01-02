@@ -97,10 +97,12 @@ export type PortalInviteResult = ApiSchemas["PortalInviteResponse"];
 /** `POST /id-cards:generate`'s request body. */
 export type IdCardGenerateBody = ApiSchemas["IdCardGenerateRequest"];
 
-/** A finished ID-card job's `result` — the merged PDF's file id plus how many cards it
- * holds. */
+/** A finished ID-card job's `result` — the merged PDF's file id, how many cards it
+ * holds, and how many of them print a placeholder because the stored photo could not be
+ * read (absent from a job that ran before the count existed). */
 export interface IdCardJobResult extends ExportJobResult {
   count: number;
+  unreadable_photos?: number;
 }
 
 export interface AddEmergencyContactInput {

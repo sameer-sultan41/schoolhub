@@ -46,6 +46,8 @@ export function inventoryServicesMock() {
       "createStockItem",
       "updateStockItem",
       "setStockItemStatus",
+      "correctOpeningCost",
+      "triggerStockItemImport",
       "fetchStockPurchasePage",
       "fetchOrderableStockItems",
       "fetchTransferTargets",

@@ -93,18 +93,34 @@ export interface MfaCodeMessages {
   required: string;
 }
 
+const TOTP_CODE = /^\d{6}$/;
+
 /** A TOTP code is six digits (RFC 6238, as `core/rbac/mfa.py` issues them); a recovery code is
  * any non-blank text, since the server ignores its case, dashes and spaces. */
 export function createMfaCodeSchema(factor: "code" | "recovery", messages: MfaCodeMessages) {
   return z.object({
     code:
       factor === "code"
-        ? z
-            .string()
-            .trim()
-            .regex(/^\d{6}$/, messages.codeInvalid)
+        ? z.string().trim().regex(TOTP_CODE, messages.codeInvalid)
         : z.string().trim().min(1, messages.required),
   });
 }
 
 export type MfaCodeValues = z.infer<ReturnType<typeof createMfaCodeSchema>>;
+
+/** Turning the second factor off: the password, and the factor `factor` names. */
+export function createMfaDisableSchema(messages: MfaCodeMessages) {
+  return z
+    .object({
+      current_password: z.string().min(1, messages.required),
+      factor: z.enum(["code", "recovery"]),
+      code: z.string().trim().min(1, messages.required),
+    })
+    .superRefine((values, ctx) => {
+      if (values.factor === "code" && values.code && !TOTP_CODE.test(values.code)) {
+        ctx.addIssue({ code: "custom", path: ["code"], message: messages.codeInvalid });
+      }
+    });
+}
+
+export type MfaDisableValues = z.infer<ReturnType<typeof createMfaDisableSchema>>;

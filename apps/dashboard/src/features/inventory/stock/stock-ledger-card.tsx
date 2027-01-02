@@ -11,24 +11,20 @@ import {
 } from "@/features/inventory/inventory-labels";
 import { ChildListCard } from "@/features/inventory/shared/child-list-card";
 import { SignedQuantity } from "@/features/inventory/shared/signed-quantity";
-import { DEFAULT_LIST_PAGE_SIZE, EMPTY_VALUE } from "@/lib/constants";
+import { EMPTY_VALUE } from "@/lib/constants";
 import { enumLabel } from "@/lib/enum-label";
 import { formatDecimal } from "@/lib/format-decimal";
 import { formatDateTime, isUuid } from "@/lib/helpers";
-import { queryKeys } from "@/lib/query-client";
-import { Services, type StockMovementRecord } from "@/services";
-import { STOCK_MOVEMENTS_RESOURCE } from "@/services/modules/inventory/stock-movements/stock-movements-constant";
-import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
+import type { StockMovementRecord } from "@/services";
+import { stockLedgerQuery } from "./stock-ledger-query";
 
 /** Every movement of the item's stock, newest first, with the balance each one left. */
 export function StockLedgerCard({ itemId }: { itemId: string }) {
   const t = useTranslations("inventory");
   const locale = useLocale();
   const [page, setPage] = useState(1);
-  const params = { page, pageSize: DEFAULT_LIST_PAGE_SIZE, stockItemId: itemId };
   const query = useQuery({
-    queryKey: queryKeys.list(INVENTORY_QUERY_MODULE, STOCK_MOVEMENTS_RESOURCE, params),
-    queryFn: () => Services.stockMovements.fetchStockMovementPage(params),
+    ...stockLedgerQuery(itemId, page),
     placeholderData: keepPreviousData,
   });
 

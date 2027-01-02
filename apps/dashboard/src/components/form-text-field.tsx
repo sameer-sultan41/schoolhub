@@ -32,6 +32,8 @@ export interface FormTextFieldProps<TFieldValues extends FieldValues> {
   dir?: "auto" | "ltr";
   /** Another field whose check reads this one: checked again when this one changes. */
   deps?: Path<TFieldValues>;
+  /** Runs when the viewer edits the field, not when the form sets it. */
+  onEdit?: () => void;
 }
 
 /** A labelled text input with its own `FormMessage`, so a server error mapped onto it shows
@@ -51,6 +53,7 @@ export function FormTextField<TFieldValues extends FieldValues>({
   autoComplete,
   dir,
   deps,
+  onEdit,
 }: FormTextFieldProps<TFieldValues>) {
   return (
     <FormField
@@ -74,6 +77,10 @@ export function FormTextField<TFieldValues extends FieldValues>({
               inputMode={inputMode}
               autoComplete={autoComplete}
               dir={dir}
+              onChange={(event) => {
+                field.onChange(event);
+                onEdit?.();
+              }}
             />
           </FormControl>
           {description ? <FormDescription>{description}</FormDescription> : null}
