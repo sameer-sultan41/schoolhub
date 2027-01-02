@@ -1,7 +1,7 @@
 """Routes for `/staff`, `/staff-imports`, and `/staff-exports` (module doc §16).
 
 ``trailing_slash=False`` matches the API contract elsewhere. Colon-actions
-(`:invite`, `:exit`) are declared before ``*router.urls`` — same convention as
+(`:invite`, `:exit`, `:reset-mfa`) are declared before ``*router.urls`` — same convention as
 the root `apps.staff_management.urls` this package's routes are cut from.
 """
 
@@ -29,6 +29,11 @@ urlpatterns = [
         "staff/<uuid:pk>:exit",
         StaffViewSet.as_view({"post": "exit"}),
         name="staff-exit",
+    ),
+    path(
+        "staff/<uuid:pk>:reset-mfa",
+        StaffViewSet.as_view({"post": "reset_mfa"}),
+        name="staff-reset-mfa",
     ),
     path(
         "staff-imports",

@@ -13,6 +13,7 @@ export const api = Services.guardianInvitations;
 export const JOB_ID = "job-1";
 export const SCHOOL_ADMIN: PermissionKey[] = [
   "students.portal-account.invite",
+  "students.guardian.view",
   "students.guardian.update",
 ];
 

@@ -200,6 +200,10 @@ def _narrow_students(queryset, audience_filter: dict, *, campus_id: uuid.UUID | 
     `campus_id` (an announcement's own campus scope) ANDs with the caller's
     own `audience_filter.campus_ids`, never overrides it.
     """
+    from apps.student_management.models import LEFT_STUDENT_STATUSES
+
+    # A leaver's campus or house must not pull in a guardian who still has another child here.
+    queryset = queryset.exclude(status__in=LEFT_STUDENT_STATUSES)
     class_ids = audience_filter.get("class_ids")
     section_ids = audience_filter.get("section_ids")
     if class_ids or section_ids:

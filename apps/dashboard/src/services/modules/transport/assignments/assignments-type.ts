@@ -26,5 +26,13 @@ export type AssignTransportInput = ApiSchemas["AssignTransport"];
 export type BulkAssignInput = ApiSchemas["BulkAssignTransport"];
 /** What happened to one student of a bulk run, with a `code` when refused. */
 export type BulkAssignResult = ApiSchemas["BulkAssignOutcome"];
+/** What `:copy-riders` would do with each rider of a route, before anyone is copied. */
+export type CopyRidersPreview = ApiSchemas["CopyRidersPreview"];
+export type CopyRiderCheck = ApiSchemas["CopyRiderCheck"];
+export type CopyRidersInput = ApiSchemas["CopyRiders"];
+/** The preview's question. With no `start_date` the server picks the first day. */
+export type CopyRidersQuery = Omit<CopyRidersInput, "student_ids" | "start_date"> & {
+  start_date?: string;
+};
 export type BulkAssignOutcome = ApiSchemas["TransportBulkOutcomeEnum"];
 export type BulkAssignRefusal = ApiSchemas["TransportRefusalEnum"];

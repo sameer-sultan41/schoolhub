@@ -66,6 +66,9 @@ function stubStaffReports(mockApi: MockApi, options: AttendanceStaffReportsOptio
   return store;
 }
 
+// The mocked school keeps UTC (`todayUtc`), so the browser does too.
+test.use({ timezoneId: "UTC" });
+
 test.describe("the staff register, as HR", () => {
   const hr = buildUser({
     id: uuid(),

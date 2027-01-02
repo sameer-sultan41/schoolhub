@@ -1,5 +1,14 @@
-import { canVoidVoucher, voucherProviderFilter, voucherStatusFilter } from "../vouchers-helper";
-import { createIssueVoucherFormSchema } from "../vouchers.schema";
+import {
+  canVoidVoucher,
+  voucherProviderFilter,
+  voucherRunResult,
+  voucherStatusFilter,
+} from "../vouchers-helper";
+import {
+  createIssueVoucherFormSchema,
+  createIssueVoucherRunFormSchema,
+  defaultIssueVoucherRunFormValues,
+} from "../vouchers.schema";
 
 describe("canVoidVoucher", () => {
   it.each([
@@ -37,5 +46,37 @@ describe("issue voucher form schema", () => {
 
   it("refuses a provider the API does not know", () => {
     expect(schema.safeParse({ provider: "paypal", validity_days: "" }).success).toBe(false);
+  });
+});
+
+describe("voucherRunResult", () => {
+  it("reads a job's counts, and nothing from a job that recorded none", () => {
+    expect(voucherRunResult(null)).toBeNull();
+    expect(voucherRunResult({ issued: 2, skipped: "x" })).toEqual({
+      issued: 2,
+      reprinted: 0,
+      skipped: 0,
+      skippedInvoices: [],
+    });
+  });
+});
+
+describe("print vouchers form schema", () => {
+  const schema = createIssueVoucherRunFormSchema({ required: "required", validity: "validity" });
+
+  it("requires the session and the period, and keeps the period's exact text", () => {
+    const refused = schema.safeParse(defaultIssueVoucherRunFormValues());
+    expect(refused.error?.issues.map(({ path }) => path[0])).toEqual([
+      "academic_session_id",
+      "period_label",
+    ]);
+
+    const label = " Museum trip ";
+    const values = {
+      ...defaultIssueVoucherRunFormValues(),
+      academic_session_id: "s1",
+      period_label: label,
+    };
+    expect(schema.parse(values).period_label).toBe(label);
   });
 });

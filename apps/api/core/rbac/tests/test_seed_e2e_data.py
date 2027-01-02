@@ -101,6 +101,8 @@ from core.rbac.management.commands.seed_e2e_data import (
     E2E_GUARDIAN_EMAIL,
     E2E_GUARDIAN_NAME,
     E2E_GUARDIAN_PHONE,
+    E2E_MFA_OWNER_EMAIL,
+    E2E_MFA_OWNER_EMPLOYEE_NUMBER,
     E2E_NOTICE_AUTHOR_APPROVER_ROLE_SLUG,
     E2E_OTHER_ADMIN_EMAIL,
     E2E_OTHER_TENANT_SLUG,
@@ -206,6 +208,37 @@ class SeedE2EDataTests(TestCase):
         operator = User.objects.get(email=E2E_PLATFORM_OPERATOR_EMAIL, tenant=None)
         self.assertEqual(operator.mfa_failed_attempts, 0)
         self.assertIsNone(operator.mfa_locked_until)
+
+    def test_reseeding_turns_the_two_factor_owners_factor_off(self) -> None:
+        """A live run that stopped with the factor on must not lock the next run out."""
+        call_command("seed_e2e_data")
+        owner = User.objects.get(email=E2E_MFA_OWNER_EMAIL)
+        mfa.begin_enrolment(owner)
+        User.objects.filter(pk=owner.pk).update(mfa_enabled=True, mfa_failed_attempts=7)
+
+        call_command("seed_e2e_data")
+
+        owner.refresh_from_db()
+        self.assertFalse(owner.mfa_enabled)
+        self.assertIsNone(owner.mfa_secret)
+        self.assertEqual(owner.mfa_failed_attempts, 0)
+        with tenant_context(owner.tenant_id):
+            staff = Staff.objects.get(employee_number=E2E_MFA_OWNER_EMPLOYEE_NUMBER)
+        self.assertEqual(staff.user_id, owner.pk)
+
+    def test_reseeding_ends_a_password_lock(self) -> None:
+        """A live run that burned wrong passwords must not lock the next run out."""
+        call_command("seed_e2e_data")
+        seeded = User.objects.filter(email__in=(E2E_ADMIN_EMAIL, E2E_PLATFORM_OPERATOR_EMAIL))
+        locked = seeded.update(password_failed_attempts=12, password_last_failed_at=timezone.now())
+        self.assertEqual(locked, 2)
+
+        call_command("seed_e2e_data")
+
+        self.assertEqual(
+            list(seeded.values_list("password_failed_attempts", "password_last_failed_at")),
+            [(0, None)] * 2,
+        )
 
     @override_settings(E2E_SEED_ALLOWED=False)
     def test_refuses_to_run_where_e2e_seeding_is_not_allowed(self) -> None:

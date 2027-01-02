@@ -22,4 +22,5 @@ export type {
   GenerateInvoicesAccepted,
   GenerateInvoicesInput,
   GenerateInvoicesResult,
+  GenerateInvoicesWarning,
 } from "./fee-invoices-type";

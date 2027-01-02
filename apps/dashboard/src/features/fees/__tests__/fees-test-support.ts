@@ -73,6 +73,9 @@ export const listVouchers = mocked(Services.vouchers.listVouchers);
 export const downloadVoucher = mocked(Services.vouchers.downloadVoucher);
 export const issueVoucher = mocked(Services.vouchers.issueVoucher);
 export const voidVoucher = mocked(Services.vouchers.voidVoucher);
+export const issueVoucherRun = mocked(Services.vouchers.issueVoucherRun);
+export const fetchVoucherRunPeriods = mocked(Services.vouchers.fetchVoucherRunPeriods);
+export const fetchVoucherRunDownloadUrl = mocked(Services.vouchers.fetchVoucherRunDownloadUrl);
 export const listReceipts = mocked(Services.receipts.listReceipts);
 export const listRefunds = mocked(Services.refunds.listRefunds);
 export const createRefund = mocked(Services.refunds.createRefund);
@@ -89,6 +92,7 @@ export const createFeeSchedule = mocked(Services.feeSchedules.createFeeSchedule)
 export const deleteFeeSchedule = mocked(Services.feeSchedules.deleteFeeSchedule);
 export const fetchAcademicSessions = mocked(Services.schoolOrganization.fetchAcademicSessions);
 export const fetchClasses = mocked(Services.schoolOrganization.fetchClasses);
+export const fetchSections = mocked(Services.schoolOrganization.fetchSections);
 export const fetchTerms = mocked(Services.schoolOrganization.fetchTerms);
 export const fetchCampuses = mocked(Services.dashboard.fetchCampuses);
 
@@ -275,6 +279,7 @@ export function stubFeesServices(url = "/fees/structures") {
   fetchCampuses.mockResolvedValue([{ id: CAMPUS_ID, name: "North campus" }] as Awaited<
     ReturnType<typeof fetchCampuses>
   >);
+  fetchSections.mockResolvedValue([]);
   fetchTerms.mockResolvedValue([termRecord({ id: TERM_ID })]);
   fetchFeeStructureOptions.mockResolvedValue([structureRecord({ status: "active" })]);
   listFeeInvoices.mockResolvedValue(cursorPage([invoiceRecord()]));

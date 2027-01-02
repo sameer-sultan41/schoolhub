@@ -8,12 +8,14 @@ import { Users } from "lucide-react";
 
 import { LoadErrorCard } from "@/components/load-error-card";
 import { RequestCorrectionDialog } from "@/features/attendance/request-correction-dialog";
+import { SchoolTimeZoneGate } from "@/features/attendance/school-time-zone-gate";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useUrlParams } from "@/hooks/use-url-params";
 import { resolveErrorMessage } from "@/lib/error-message";
-import { formatDate, isIsoDate, todayIsoDate } from "@/lib/helpers";
+import { formatDate, isIsoDate } from "@/lib/helpers";
 import { hasPermission } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-client";
+import { todayInZone } from "@/lib/school-day";
 import { Services, type StaffAttendanceRecord, type StaffRegisterEntry } from "@/services";
 import {
   STAFF_ATTENDANCE_LIST_RESOURCE,
@@ -31,11 +33,19 @@ export function staffRegisterQueryKey(date: string) {
 }
 
 /**
- * The staff register for a date (today unless the URL says otherwise): every active staff
- * member the viewer may mark, each row saved on its own. A future date is read-only, as the
+ * The staff register for a date (the school's today unless the URL says otherwise): every active
+ * staff member the viewer may mark, each row saved on its own. A future date is read-only, as the
  * server refuses it; any other refusal (a holiday, a locked row) comes back on the row.
  */
 export function StaffRegister() {
+  return (
+    <SchoolTimeZoneGate>
+      {(timeZone) => <DatedStaffRegister timeZone={timeZone} />}
+    </SchoolTimeZoneGate>
+  );
+}
+
+function DatedStaffRegister({ timeZone }: { timeZone: string | undefined }) {
   const t = useTranslations("attendance");
   const tErrors = useTranslations("errors");
   const locale = useLocale();
@@ -44,7 +54,7 @@ export function StaffRegister() {
   const canCorrect = hasPermission(currentUser, "attendance.correction.create");
   const { searchParams, setParams } = useUrlParams();
   const dateParam = searchParams.get(STAFF_URL_KEYS.date) ?? "";
-  const today = todayIsoDate();
+  const today = todayInZone(timeZone);
   const date = isIsoDate(dateParam) ? dateParam : today;
   // ISO dates order as the days do.
   const isFuture = date > today;

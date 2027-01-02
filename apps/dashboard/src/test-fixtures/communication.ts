@@ -49,6 +49,7 @@ export function messageRecord(overrides: Partial<MessageRecord> = {}): MessageRe
     id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     thread_id: THREAD_ID,
     sender_id: SOMEONE_ELSE,
+    sender_name: "Hina Raza",
     body: "Hello",
     attachments: null,
     is_internal_note: false,

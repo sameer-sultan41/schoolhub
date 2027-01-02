@@ -52,6 +52,7 @@ from apps.fees_finance.tests.factories import (
     AcademicSessionFactory,
     BudgetFactory,
     CampusFactory,
+    ClassFactory,
     DiscountFactory,
     ExpenseCategoryFactory,
     ExpenseFactory,
@@ -64,6 +65,7 @@ from apps.fees_finance.tests.factories import (
     LedgerAccountFactory,
     PaymentFactory,
     ScholarshipFactory,
+    SectionFactory,
     StudentChargeFactory,
     StudentFactory,
     TenantFactory,
@@ -485,6 +487,39 @@ class FinanceCrossTenantTests(FeesFinanceAPITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_a_voucher_run_names_nothing_foreign(self) -> None:
+        with tenant_context(self.other_tenant.id):
+            school_class = ClassFactory(tenant=self.other_tenant)
+            section = SectionFactory(
+                tenant=self.other_tenant,
+                school_class=school_class,
+                campus=CampusFactory(tenant=self.other_tenant),
+            )
+        own = {
+            "academic_session_id": str(self.session.pk),
+            "period_label": "2026-09",
+            "provider": "bank_branch",
+        }
+        for field, foreign in (
+            ("academic_session_id", self.other_session),
+            ("class_id", school_class),
+            ("section_id", section),
+        ):
+            with self.subTest(field):
+                response = self.client.post(
+                    "/api/v1/vouchers:issue-run",
+                    {**own, field: str(foreign.pk)},
+                    format="json",
+                    HTTP_IDEMPOTENCY_KEY=f"foreign-{field}",
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+        periods = self.client.get(
+            "/api/v1/voucher-run-periods", {"academic_session_id": str(self.other_session.pk)}
+        )
+        self.assertEqual(periods.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_voiding_a_foreign_voucher_is_not_found(self) -> None:
         response = self.client.post(

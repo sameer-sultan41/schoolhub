@@ -1,4 +1,4 @@
-"""Security emails: invitation, password reset and "your password was changed".
+"""Security emails: invitation, password reset, password changed and two-factor changes.
 
 These are the one exception to "every message goes through ``notify()``"
 (notifications.md §3, ADR-0033):
@@ -69,6 +69,51 @@ PASSWORD_CHANGED = NotificationTemplate(
         "The password for your {{ school_name }} account on SchoolHub was just reset, "
         "and every device signed in to it has been signed out.\n\n"
         "If this wasn't you, contact your school straight away."
+    ),
+    variables=frozenset({"name", "school_name"}),
+)
+
+MFA_ENABLED = NotificationTemplate(
+    code="auth.mfa_enabled",
+    channel=NotificationChannel.EMAIL,
+    subject="Two-step sign-in is on for your {{ school_name }} account",
+    body=(
+        "Hello {{ name }},\n\n"
+        "Two-step sign-in was just turned on for your {{ school_name }} account on SchoolHub. "
+        "Signing in now needs a code from your authenticator app as well as your password, and "
+        "every other device has been signed out.\n\n"
+        'If this wasn\'t you, reset your password straight away with "Forgot password" on the '
+        "sign-in page. Then ask an owner of your school, or SchoolHub support, to reset two-step "
+        "sign-in."
+    ),
+    variables=frozenset({"name", "school_name"}),
+)
+
+MFA_DISABLED = NotificationTemplate(
+    code="auth.mfa_disabled",
+    channel=NotificationChannel.EMAIL,
+    subject="Two-step sign-in is off for your {{ school_name }} account",
+    body=(
+        "Hello {{ name }},\n\n"
+        "Two-step sign-in was just turned off for your {{ school_name }} account on SchoolHub. "
+        "Signing in now needs only your password.\n\n"
+        'If this wasn\'t you, reset your password straight away with "Forgot password" on the '
+        "sign-in page, then turn two-step sign-in on again."
+    ),
+    variables=frozenset({"name", "school_name"}),
+)
+
+MFA_RESET = NotificationTemplate(
+    code="auth.mfa_reset",
+    channel=NotificationChannel.EMAIL,
+    subject="Two-step sign-in was reset for your {{ school_name }} account",
+    body=(
+        "Hello {{ name }},\n\n"
+        "Someone who manages accounts reset two-step sign-in for your {{ school_name }} account "
+        "on SchoolHub. It is off, every device has been signed out, and signing in now needs only "
+        "your password. You can turn it on again from your account page.\n\n"
+        'If you didn\'t ask for this, reset your password straight away with "Forgot password" '
+        "on the sign-in page, then tell an owner of your school or SchoolHub support."
     ),
     variables=frozenset({"name", "school_name"}),
 )

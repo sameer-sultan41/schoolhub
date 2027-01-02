@@ -197,6 +197,7 @@ describe("bulk assignment", () => {
     ["replaced_too_early", "The new ride must start after the current one did."],
     ["overlaps", "The new ride must start after the previous one ends."],
     ["route_full", "Every seat on the route is taken."],
+    ["stop_removed", "The student's stop is no longer on the route. Assign them to another stop."],
   ])("gives the reason for %s in the viewer's language", async (code, reason) => {
     bulkAssign.mockResolvedValue([outcome({ outcome: "refused", code, message: "server" })]);
     await submitAll();

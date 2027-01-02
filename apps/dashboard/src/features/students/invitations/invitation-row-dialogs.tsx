@@ -58,11 +58,13 @@ export function OpenedStudentSheet({
       row={student}
       canUpdate={false}
       canWithdraw={false}
+      canDelete={false}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
       onEdit={nothing}
       onWithdraw={nothing}
+      onDelete={nothing}
       onCloseFocus={returnFocus}
     />
   );

@@ -342,6 +342,15 @@ describe("students-service — emergency contacts and documents", () => {
     });
   });
 
+  it("deleteStudent deletes by student id", async () => {
+    const { deleteStudent } = await import("../students-service");
+    mockDelete.mockResolvedValue({ data: undefined });
+
+    await deleteStudent("s1");
+
+    expect(mockDelete).toHaveBeenCalledWith("/students/s1");
+  });
+
   it("deleteDocument deletes by document id", async () => {
     const { deleteDocument } = await import("../students-service");
     mockDelete.mockResolvedValue({});

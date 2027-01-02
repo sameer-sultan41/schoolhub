@@ -1,6 +1,8 @@
 import type { QueryParams } from "@schoolhub/api-client";
 
 import { copyMappedFields } from "@/lib/helpers";
+import { LOCKED_SESSION_STATUSES } from "@/services/modules/school-organization/school-organization-constant";
+import type { AcademicSessionSummary } from "@/services/modules/school-organization/school-organization-type";
 import type { RouteStopRecord } from "@/services/modules/transport/route-stops/route-stops-type";
 import type { RouteRecord } from "@/services/modules/transport/routes/routes-type";
 import { addIsoDays, blankToNull, enumFilter } from "@/services/shared/transport";
@@ -11,7 +13,7 @@ import type {
   AssignTransportInput,
   RideState,
 } from "./assignments-type";
-import type { RideFormValues } from "./assignments.schema";
+import type { CopyRidersFormValues, RideFormValues } from "./assignments.schema";
 
 /** The assignments module's pure helpers. */
 
@@ -129,4 +131,38 @@ export function seatsLeft(route: RouteRecord): number | null {
   return route.vehicle_capacity === null
     ? null
     : Math.max(0, route.vehicle_capacity - route.rider_count);
+}
+
+/** The open sessions after `sourceId`'s, soonest first: where its riders can be copied to. */
+export function sessionsAfter(
+  sessions: readonly AcademicSessionSummary[],
+  sourceId: string,
+): AcademicSessionSummary[] {
+  const source = sessions.find((session) => session.id === sourceId);
+  if (!source) return [];
+  return sessions
+    .filter(
+      (session) =>
+        session.end_date > source.end_date && !LOCKED_SESSION_STATUSES.includes(session.status),
+    )
+    .sort((a, b) => a.end_date.localeCompare(b.end_date));
+}
+
+/** The copy most likely wanted: from the current session to the next or, before a next one exists,
+ * from the last session to the current. No first day: the server gives it. */
+export function defaultCopyRiders(
+  sessions: readonly AcademicSessionSummary[],
+): CopyRidersFormValues {
+  const current = sessions.find((session) => session.is_current);
+  const previous = sessions
+    .filter((session) => current !== undefined && session.end_date < current.end_date)
+    .sort((a, b) => b.end_date.localeCompare(a.end_date))[0];
+  for (const source of [current, previous]) {
+    if (!source) continue;
+    const next = sessionsAfter(sessions, source.id)[0];
+    if (next) {
+      return { source_session_id: source.id, academic_session_id: next.id, start_date: "" };
+    }
+  }
+  return { source_session_id: current?.id ?? "", academic_session_id: "", start_date: "" };
 }

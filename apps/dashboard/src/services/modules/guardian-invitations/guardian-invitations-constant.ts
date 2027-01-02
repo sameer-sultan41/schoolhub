@@ -17,6 +17,8 @@ export const PORTAL_INVITATION_JOBS_MODULE = "portal-invitation-jobs";
 export const PORTAL_INVITATION_JOB_STORAGE_PREFIX = "schoolhub:portal-invitations-job:";
 export const GUARDIAN_INVITATIONS_ACTIONS_COLUMN_ID = "actions";
 
+/** Without it the API lists no guardians, whatever else the user may do. */
+export const GUARDIAN_VIEW_PERMISSION = "students.guardian.view";
 export const GUARDIAN_UPDATE_PERMISSION = "students.guardian.update";
 
 /** The most guardians one job takes (`MAX_GUARDIANS_PER_SEND`, `portal_invitations/review.py`). */

@@ -66,6 +66,20 @@ function StatefulHarness() {
   );
 }
 
+describe("StudentDirectoryFilters — status", () => {
+  it("filters by graduated students", async () => {
+    mockFetchClasses.mockResolvedValue([]);
+    mockFetchAcademicSessions.mockResolvedValue([]);
+    const props = baseProps();
+    renderWithProviders(<StudentDirectoryFilters {...props} />);
+
+    await userEvent.click(screen.getByRole("button", { name: /status/i }));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Graduated" }));
+
+    expect(props.onStatusFilterChange).toHaveBeenCalledWith("graduated");
+  });
+});
+
 describe("StudentDirectoryFilters — academic session/class/section", () => {
   beforeEach(() => {
     mockFetchClasses.mockReset();

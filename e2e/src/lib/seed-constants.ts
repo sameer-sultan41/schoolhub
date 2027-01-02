@@ -286,6 +286,13 @@ export const E2E_PLATFORM_OPERATOR_EMAIL = "e2e-platform-operator@schoolhub.test
 /** Mirrors seed_e2e_data.py's E2E_PLATFORM_TOTP_KEY: RFC 6238's test key, the raw HMAC key. */
 export const E2E_PLATFORM_TOTP_KEY = "12345678901234567890";
 
+/**
+ * Mirror seed_e2e_data.py's E2E_MFA_OWNER_*: an owner only the two-step sign-in journey signs in
+ * as, and their staff record. Every seed turns their second factor off.
+ */
+export const E2E_MFA_OWNER_EMAIL = "e2e-mfa-owner@schoolhub.test";
+export const E2E_MFA_OWNER_EMPLOYEE_NUMBER = "E2E-MFA-OWNER";
+
 /** Mirrors seed_e2e_data.py's E2E_FRESH_OWNER_EMAIL — the owner of `fresh-school`
  * (E2E_FRESH_TENANT_SLUG), a school seeded with nothing set up, for the onboarding journey. The
  * email is used by no other school, so signing in by it lands in that school. */

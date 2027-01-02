@@ -20,6 +20,7 @@ import type {
   FeeInvoiceStatus,
   GenerateInvoicesInput,
   GenerateInvoicesResult,
+  GenerateInvoicesWarning,
 } from "./fee-invoices-type";
 
 /** The fee-invoices module's pure helpers: plain data in, plain data out. */
@@ -105,6 +106,20 @@ export function buildGenerateInvoicesInput(
 export function generationCounts(result: Record<string, unknown> | null): GenerateInvoicesResult {
   const count = (key: string) => (typeof result?.[key] === "number" ? result[key] : 0);
   return { issued: count("issued"), skipped: count("skipped") };
+}
+
+function isRunWarning(value: unknown): value is GenerateInvoicesWarning {
+  if (typeof value !== "object" || value === null) return false;
+  const { source, code, count } = value as Record<string, unknown>;
+  return typeof source === "string" && typeof code === "string" && typeof count === "number";
+}
+
+/** A job's `result.warnings`; none on a job that finished before runs had them. */
+export function generationWarnings(
+  result: Record<string, unknown> | null,
+): GenerateInvoicesWarning[] {
+  const warnings = result?.["warnings"];
+  return Array.isArray(warnings) ? warnings.filter(isRunWarning) : [];
 }
 
 export function toCreateFeeInvoiceBody(input: CreateFeeInvoiceInput): Record<string, unknown> {

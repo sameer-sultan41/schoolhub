@@ -1194,7 +1194,7 @@ def _class_enrollments(exam_subject: ExamSubject) -> QuerySet[Any]:
         academic_session_id=exam_subject.exam.academic_session_id,
         school_class_id=exam_subject.school_class_id,
         status=EnrollmentStatus.ACTIVE,
-        # A soft-deleted student can keep a live enrollment; nothing cascades it.
+        # A student deleted before deletion removed the enrollment can hold a live one.
         student__deleted_at__isnull=True,
     )
 

@@ -36,6 +36,7 @@ export const DEFAULT_TRANSPORT_REPORT_KIND: TransportReportKind = "fleet-registe
 const RECONCILIATION_STATES_SET: Record<ReconciliationState, true> = {
   no_fee_set: true,
   over_billed: true,
+  no_fee_structure: true,
   needs_bill_now: true,
   not_yet_invoiced: true,
   waived: true,
