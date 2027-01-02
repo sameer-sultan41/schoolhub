@@ -82,6 +82,7 @@ from apps.student_management.services import (
     lock_loaded_student,
     lock_student_for_delete,
     reject_transfer,
+    remove_active_enrollments,
     request_transfer,
     sync_student_portal_accounts,
     update_guardian_link,
@@ -443,12 +444,13 @@ class StudentViewSet(TenantModelViewSet):
 
     @transaction.atomic
     def perform_destroy(self, instance: Student) -> None:
-        """Soft-delete, then end the memberships and portal accounts that hung on this student."""
+        """Soft-delete, then end the memberships, class place and portal accounts with it."""
         lock_loaded_student(instance)
         # Read again under the lock: the caller's reach to the row may have changed.
         instance = self.get_object()
         lock_student_for_delete(instance)
-        super().perform_destroy(instance)
+        removed = remove_active_enrollments(instance, actor_id=self.request.user.pk)
+        self.soft_delete(instance, audit_after={"removed_enrollment_ids": removed})
         exit_hooks.run_exit_handlers(student_id=instance.pk, actor_id=self.request.user.pk)
         sync_student_portal_accounts(student_id=instance.pk, actor_id=self.request.user.pk)
 

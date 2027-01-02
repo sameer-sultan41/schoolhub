@@ -61,7 +61,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 - **Fleet:** document uploads (registration, insurance) via `files`; expiry alert thresholds; seat-capacity utilization view.
 - **Drivers:** license-expiry alerts; duty roster view; link to staff attendance/leave (absence surfaces as route uncovered).
 - **Routes:** morning/afternoon/both shift variants; printable route sheet + student manifest (PDF); stop reorder tool.
-- **Assignments:** bulk assign by class/area; waitlist when a vehicle is full (recommendation); start/end dating for mid-session changes; sibling-grouping helper.
+- **Assignments:** bulk assign by class/area; copy a route's riders to the next session; waitlist when a vehicle is full (recommendation); start/end dating for mid-session changes; sibling-grouping helper.
 - **Maintenance:** recurring schedules (by months or km), cost history, downtime log feeding availability.
 
 ## 7. Workflows
@@ -174,7 +174,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET/POST /api/v1/vehicles` · `PATCH /api/v1/vehicles/{id}` · `POST /api/v1/vehicles/{id}:retire` · `GET /api/v1/vehicles/{id}/registration-file:download` · `GET /api/v1/vehicles/{id}/insurance-file:download` — filters: `status`, `vehicle_type`, `campus_id`, `insurance_expiry__lte`, `fitness_expiry__lte`
 - `GET/POST/PATCH /api/v1/drivers` — filters: `status`, `transport_role`, `campus_id`, `license_expiry__lte`
 - `GET/POST/PATCH/DELETE /api/v1/routes` · `GET/POST /api/v1/routes/{id}/route-stops` · `GET/PATCH/DELETE /api/v1/routes/{id}/route-stops/{stop_id}` · `POST /api/v1/routes/{id}:reorder-stops` · `POST /api/v1/routes/{id}:allocate` (vehicle, driver and attendant; audited) · `POST /api/v1/routes/{id}:report-delay` (`Idempotency-Key` required) — route filters: `status`, `shift`, `campus_id`, `vehicle_id`
-- `POST /api/v1/students/{id}:assign-transport` · `POST /api/v1/student-transport-assignments:bulk-assign` · `GET /api/v1/student-transport-assignments` · `GET/DELETE /api/v1/student-transport-assignments/{id}` · `POST /api/v1/student-transport-assignments/{id}:end` · `:approve` · `:reject` — filters: `riding_on` (a date), `route_id`, `stop_id`, `student_id`, `academic_session_id`, `status`
+- `POST /api/v1/students/{id}:assign-transport` · `POST /api/v1/student-transport-assignments:bulk-assign` · `GET/POST /api/v1/student-transport-assignments:copy-riders` (check, then copy a route's riders to the next session) · `GET /api/v1/student-transport-assignments` · `GET/DELETE /api/v1/student-transport-assignments/{id}` · `POST /api/v1/student-transport-assignments/{id}:end` · `:approve` · `:reject` — filters: `riding_on` (a date), `route_id`, `stop_id`, `student_id`, `academic_session_id`, `status`
 - `GET/POST/PATCH /api/v1/vehicle-maintenance` · `POST /api/v1/vehicle-maintenance/{id}:start` · `POST /api/v1/vehicle-maintenance/{id}:complete` (submits the expense; `Idempotency-Key` required) · `POST /api/v1/vehicle-maintenance/{id}:cancel` · `POST /api/v1/vehicle-maintenance/{id}:correct-odometer` · `GET /api/v1/vehicle-maintenance/expense-categories` — filters: `status`, `maintenance_type`, `vehicle_id`, `campus_id`, `due_by`, `performed_on__gte`, `performed_on__lte`
 - `GET/PATCH /api/v1/transport-settings` · `GET /api/v1/transport-settings/fee-heads` and `/expense-categories` (the active transport heads and expense categories the settings form offers)
 - `GET /api/v1/routes/{id}/manifest?shift=&date=&format=json|pdf` (drivers and attendants: own route, today only)
@@ -260,6 +260,12 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - A ride and its pending replacement each hold a seat. On the same route the student counts once.
   - A vehicle's `capacity` cannot drop below the riders of any route it runs, and `:allocate` refuses a vehicle too small for the route.
 - **`:bulk-assign`** takes up to 100 students for one route and stop, in id order, each on its own. Every student gets `assigned`, `refused` with a `code`, or `not_found`. A fault they all share, such as an inactive route, refuses the request.
+- **`:copy-riders`** gives a route's riders the same route and stops in the next session ([ADR-0087](../decisions/0087-copy-riders-to-the-next-session.md), `assignments/session_copy.py`). The request names the route, the session to copy from and the one to copy to.
+  - The riders are those still riding on the old session's last day. That session may be over or closed. The new one must start later and be open.
+  - `GET` checks each rider: `ready`, `already_assigned`, or `refused` with a `code`. It also gives the first day, the session's own first day, the seats left, and how many riders the caller may not assign.
+  - `POST` copies the chosen students, up to 100, and answers as `:bulk-assign` does. It checks everything again, so it can refuse a rider the check called ready, for example when the last seat has gone.
+  - A student not yet enrolled in the new session is refused (`not_enrolled`), and so is one whose stop was deleted (`stop_removed`). Run it again after promoting the rest. A graduate is refused too, and stays off the bus.
+  - A student with any ride in the new session, even an ended one, is `already_assigned`. A rejected or deleted ride does not count.
 - **Approval** applies while `require_approval` is on: a new ride is `pending` until someone else holding `transport.assignment.approve` decides it. The person who asked gets 403. Switching the setting off leaves pending requests to be decided.
   - **A late approval starts the ride that day**, so a family is never billed for days before it.
   - **A replacement waits.** The running ride stays `active` until its replacement (`replaces_id`) is approved, so a late or rejected request never leaves a child without transport. Approving ends the old ride the day before the new one starts. Rejecting leaves the old ride untouched, and approving still works if it was ended or deleted meanwhile.
@@ -410,6 +416,10 @@ The first state that applies is shown:
   - Both stay on a ride of a closed or archived session, which the server still ends and deletes. Only "Change route" is hidden there.
   - The last day offered is today, or the session's last day once that has passed. From then on an open ride is marked "Ended".
 - **Bulk assign** lists the active students of a class or section, at most 100 at a time. With no current session it asks for one first. It then shows a result for each student, with the reason in the viewer's language.
+- **Copy riders to next session** is on the route's own page, for a holder of `transport.assignment.assign` while the route is active. It starts from the current session to the next or, before a next one exists, from the last session to the current.
+  - Every rider who can be copied is ticked. The others show the reason; for one not enrolled, to promote them first if they are staying.
+  - The first day follows the server until the viewer edits it, and starts afresh when another target session is chosen. When it is after the session's first day, a hint says that days already ridden are not charged.
+  - It warns when more riders are ticked than there are free seats, then shows a result for each student, as Bulk assign does.
 - **Requests to approve** sits above the list for a holder of `transport.assignment.approve`, oldest first. It shows while approval is on, and after it is switched off until no request is left.
   - The viewer's own request has no Approve or Reject button.
   - When the first day asked for has passed, the confirm says that the ride starts today.

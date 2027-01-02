@@ -95,13 +95,15 @@ describe("MfaVerifyForm", () => {
     expect(await screen.findByText(/try again in 15 minutes/i)).toBeInTheDocument();
   });
 
-  it("sends a lock with no Retry-After to an administrator", async () => {
+  it("says who lifts a lock with no Retry-After, to a school user and an operator alike", async () => {
     auth.verifyMfa.mockRejectedValue(refusal(429, "mfa_locked"));
     renderWithProviders(<MfaVerifyForm />);
 
     await submitCode("123456");
 
-    expect(await screen.findByText(/ask a platform administrator/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/ask a colleague who manages staff, or SchoolHub support/i),
+    ).toBeInTheDocument();
   });
 
   it("signs the operator in and lands them on the console", async () => {

@@ -22,6 +22,7 @@ from core.audit.models import AuditLog
 from core.notifications import templates
 from core.notifications.models import DeliveryLog, Notification, NotificationChannel
 from core.notifications.templates import NotificationTemplate
+from core.rbac import mfa
 from core.rbac.auth_emails import MAX_EMAIL_RETRIES
 from core.rbac.invitations import eligibility
 from core.rbac.invitations.services import create_invitation
@@ -116,6 +117,16 @@ class InvitationTests(APITestCase):
         self.assertTrue(
             AuditLog.objects.filter(action="auth.invitation.accepted", tenant=self.tenant).exists()
         )
+
+    def test_accept_drops_a_second_factor_enrolment_left_pending(self) -> None:
+        """A returning staff member's old session could still confirm it."""
+        mfa.begin_enrolment(self.user)
+        _, token = invite(self, self.user)
+
+        self.assertEqual(self.accept(token).status_code, status.HTTP_204_NO_CONTENT)
+
+        self.user.refresh_from_db()
+        self.assertIsNone(self.user.mfa_secret)
 
     def test_accept_twice_is_400_invalid_link(self) -> None:
         _, token = invite(self, self.user)

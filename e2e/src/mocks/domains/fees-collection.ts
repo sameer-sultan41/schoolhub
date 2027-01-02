@@ -216,6 +216,7 @@ export function feesCollectionModule(options: FeesCollectionOptions = {}): MockM
     };
     registerReads(api, state);
     registerVoucherRoutes(api, state);
+    registerVoucherRunRoutes(api, state);
     registerRefundRoutes(api, state);
     registerSettlementRoutes(api, state);
   };
@@ -283,6 +284,9 @@ function idempotentWrite(
 
 const money = (value: number) => value.toFixed(2);
 const PDF_VOUCHER_BODY = "%PDF-1.4 e2e voucher";
+const NOTHING_TO_COLLECT = "No invoice of this period has a balance to collect.";
+/** The file every stubbed voucher run ends with; a spec gives `jobsModule` its link. */
+export const VOUCHER_RUN_FILE_ID = "file-voucher-run";
 
 /** The Payments page's reads: payments (every filter), receipts, vouchers, refunds. They replace
  * `feesInvoicingModule`'s narrower `/payments` and `/vouchers` where both modules are used. */
@@ -348,6 +352,106 @@ function registerReads(api: MockApi, state: CollectionState) {
   });
 }
 
+/** A new slip for the invoice's balance, added to the vouchers. */
+function issueSlip(
+  state: CollectionState,
+  invoice: FeeInvoice,
+  provider: string,
+  validityDays = 30,
+): FeeVoucher {
+  const due = new Date();
+  due.setDate(due.getDate() + validityDays);
+  const voucher = buildFeeVoucher({
+    fee_invoice: invoice.id,
+    invoice_no: invoice.invoice_no,
+    student: invoice.student,
+    student_name: invoice.student_name,
+    provider: provider as FeeVoucher["provider"],
+    consumer_number: String(1_000_000_000 + state.vouchers.length + 1),
+    amount: invoice.balance_due,
+    due_date: due.toISOString().slice(0, 10),
+    issued_by: state.actorId,
+  });
+  state.vouchers.push(voucher);
+  return voucher;
+}
+
+/**
+ * A period's vouchers (`GET /voucher-run-periods`, `POST /vouchers:issue-run`: 202 + a job), by the
+ * server's rules (ADR-0086): only invoices with a balance; an open slip for that amount is printed
+ * again; one for another amount skips the invoice. `jobsModule` serves the job and its file.
+ */
+function registerVoucherRunRoutes(api: MockApi, state: CollectionState) {
+  const owed = (sessionId: string | null) =>
+    state.invoices.filter(
+      (invoice) =>
+        invoice.academic_session === sessionId &&
+        invoice.status !== "canceled" &&
+        invoice.status !== "draft" &&
+        Number(invoice.balance_due) > 0,
+    );
+
+  api.get("/voucher-run-periods", (request) => {
+    const counts = new Map<string, number>();
+    for (const { period_label: label } of owed(request.searchParams.get("academic_session_id"))) {
+      if (label) counts.set(label, (counts.get(label) ?? 0) + 1);
+    }
+    return ok([...counts].map(([label, count]) => ({ period_label: label, invoice_count: count })));
+  });
+
+  // `/vouchers:issue-run`: `router.ts` captures ":issue-run" whole, as it does for `/payments:record`.
+  api.post("/vouchers:collectionAction", (request) => {
+    if (request.params["collectionAction"] !== ":issue-run") return fail(404, "Not found.");
+    if (!request.headers["idempotency-key"]) return invalid("idempotency_key", REQUIRED);
+    const body = (request.json() as Partial<ApiSchemas["IssueVoucherRun"]> | null) ?? {};
+    if (!body.academic_session_id) return invalid("academic_session_id", REQUIRED);
+    if (!body.provider) return invalid("provider", REQUIRED);
+    const { provider } = body;
+    const invoices = owed(body.academic_session_id).filter(
+      (invoice) => invoice.period_label === body.period_label,
+    );
+    if (invoices.length === 0) return ruleViolation("period_label", NOTHING_TO_COLLECT);
+
+    let issued = 0;
+    let reprinted = 0;
+    const skips: Record<string, unknown>[] = [];
+    for (const invoice of invoices) {
+      const open = state.vouchers.find(
+        (voucher) =>
+          voucher.fee_invoice === invoice.id &&
+          voucher.provider === provider &&
+          voucher.status === "issued",
+      );
+      if (!open) {
+        issueSlip(state, invoice, provider, body.validity_days);
+        issued += 1;
+      } else if (open.amount === invoice.balance_due) {
+        reprinted += 1;
+      } else {
+        skips.push({
+          invoice_id: invoice.id,
+          invoice_no: invoice.invoice_no,
+          reason: "open_for_another_amount",
+          consumer_number: open.consumer_number,
+        });
+      }
+    }
+    const jobId = uuid();
+    const result = {
+      result_file_id: issued + reprinted > 0 ? VOUCHER_RUN_FILE_ID : null,
+      issued,
+      reprinted,
+      skipped: skips.length,
+      skipped_invoices: skips,
+    };
+    state.jobs[jobId] = [
+      { status: "running", progress: 50 },
+      { status: "succeeded", progress: 100, result },
+    ];
+    return ok({ job_id: jobId, status: "queued" }, { status: 202 });
+  });
+}
+
 /**
  * Voucher issue (`POST /fee-invoices/{id}/vouchers`), `:void` and the streamed download. A
  * canceled or settled invoice takes no voucher (422 under `fee_invoice`); a paid voucher cannot
@@ -368,20 +472,7 @@ function registerVoucherRoutes(api: MockApi, state: CollectionState) {
     if (Number(invoice.balance_due) <= 0) {
       return ruleViolation("fee_invoice", VOUCHER_SETTLED(invoice.invoice_no));
     }
-    const due = new Date();
-    due.setDate(due.getDate() + (body.validity_days ?? 30));
-    const voucher = buildFeeVoucher({
-      fee_invoice: invoice.id,
-      invoice_no: invoice.invoice_no,
-      student: invoice.student,
-      student_name: invoice.student_name,
-      provider: body.provider as FeeVoucher["provider"],
-      consumer_number: String(1_000_000_000 + state.vouchers.length + 1),
-      amount: invoice.balance_due,
-      due_date: due.toISOString().slice(0, 10),
-      issued_by: state.actorId,
-    });
-    state.vouchers.push(voucher);
+    const voucher = issueSlip(state, invoice, body.provider, body.validity_days);
     return ok(voucher, { status: 201, meta: { message: "Voucher issued." } });
   });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Landmark } from "lucide-react";
 
@@ -37,10 +37,11 @@ import { useVoucherColumns } from "./voucher-columns";
 
 /**
  * The Vouchers tab: every bank slip, filtered by status and provider, with a download per row.
- * Issuing is from an invoice's page, not here (a slip needs its invoice). Void follows
- * `fees.payment.collect` and shows only on an issued slip; the dialog is mounted only while open.
+ * One slip is issued from its invoice's page; a whole period's are printed from `actions`, the
+ * page's own controls. Void follows `fees.payment.collect` and shows only on an issued slip; the
+ * dialog is mounted only while open.
  */
-export function VouchersTab() {
+export function VouchersTab({ actions }: { actions?: ReactNode }) {
   const t = useTranslations("fees");
   const providerT = useTranslations("portal.fees");
   const [voidTarget, setVoidTarget] = useState<VoucherRecord | null>(null);
@@ -73,6 +74,7 @@ export function VouchersTab() {
 
   return (
     <>
+      {actions}
       <PaymentsListCard
         list={list}
         table={table}

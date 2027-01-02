@@ -32,12 +32,14 @@ from apps.platform_admin.tests.base import (
     tenant_url,
 )
 from apps.school_organization.models import Campus
-from apps.school_organization.tests.factories import grant
+from apps.school_organization.tests.factories import CampusFactory, grant
+from apps.staff_management.tests.factories import StaffFactory, enable_feature, give_shared
 from core.api.logging import JSONFormatter
 from core.audit.models import AuditLog
 from core.notifications.models import Notification
 from core.rbac import impersonation
 from core.rbac.models import Role, User, UserRole
+from core.rbac.seeding import ensure_school_owner_role
 from core.tenancy.context import tenant_context
 from core.tenancy.models import TenantStatus
 from core.tenancy.tests.concurrency import LockWaitMixin
@@ -434,6 +436,28 @@ class RefusedUnderImpersonationTests(ImpersonationTestCase):
             with self.subTest(route=route):
                 response = client.post(f"/api/v1/auth/mfa:{route}", {"code": "123456"})
                 self.assert_error(response, 403, "impersonation_forbidden")
+
+    def test_impersonated_reset_of_a_colleagues_mfa_forbidden(self) -> None:
+        """An owner may reset this teacher; an operator signed in as that owner may not."""
+        ensure_school_owner_role()
+        give_shared(self.target, "school_owner")
+        enable_feature(self.tenant, "module.staff")
+        teacher = tenant_user(self.tenant)
+        User.objects.filter(pk=teacher.pk).update(mfa_enabled=True)
+        with tenant_context(self.tenant.pk):
+            campus = CampusFactory(tenant=self.tenant)
+            staff = StaffFactory(tenant=self.tenant, campus=campus, user_id=teacher.pk)
+        access, _ = self.impersonate()
+        client = self.as_bearer(access)
+
+        shown = client.get(f"/api/v1/staff/{staff.pk}")
+        response = client.post(f"/api/v1/staff/{staff.pk}:reset-mfa")
+
+        self.assertEqual(shown.status_code, 200, shown.content)
+        self.assertIs(shown.json()["data"]["can_reset_mfa"], False)
+        self.assert_error(response, 403, "impersonation_forbidden")
+        teacher.refresh_from_db()
+        self.assertTrue(teacher.mfa_enabled)
 
 
 class EndingTests(ImpersonationTestCase):

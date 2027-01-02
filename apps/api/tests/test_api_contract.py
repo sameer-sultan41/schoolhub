@@ -42,6 +42,8 @@ CLIENT_KNOWN_SERVER_CODES = {
     "ai_unavailable",
     "mfa_required",
     "invalid_mfa_code",
+    "mfa_not_enabled",
+    "own_mfa_reset",
     "mfa_challenge_invalid",
     "mfa_already_enabled",
     "mfa_locked",
@@ -206,6 +208,7 @@ class ErrorCodeContractTests(APITestCase):
         from apps.reporting_analytics.deliveries.access import ReportAccessChanged
         from apps.reporting_analytics.exports.services import TooManyExports
         from apps.reporting_analytics.schedules.services import ScheduleLimitReached
+        from apps.staff_management.staff.services.reset_mfa import OwnMfaReset
         from core.ai.exceptions import AIQuotaExceeded, AIUnavailable
         from core.api.exceptions import (
             Conflict,
@@ -223,6 +226,7 @@ class ErrorCodeContractTests(APITestCase):
             MfaAlreadyEnabled,
             MfaChallengeInvalid,
             MfaLockedOut,
+            MfaNotEnabled,
         )
         from core.rbac.permissions import MfaRequired
         from core.rbac.role_assignments import (
@@ -251,6 +255,9 @@ class ErrorCodeContractTests(APITestCase):
             MfaChallengeInvalid.default_code,
             MfaAlreadyEnabled.default_code,
             MfaLockedOut.default_code,
+            # Turning off, or resetting, a second factor (ADR-0085).
+            MfaNotEnabled.default_code,
+            OwnMfaReset.default_code,
             # The tenant lifecycle (platform console).
             InvalidTransition.default_code,
             RetentionExpired.default_code,

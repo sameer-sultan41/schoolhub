@@ -6,10 +6,12 @@ import {
   FEES_INVOICING_PERMISSIONS,
   FEES_PAYMENTS_ACCOUNTANT_PERMISSIONS,
   FEES_PAYMENTS_STAFF_PERMISSIONS,
+  ORG_IDS,
   uuid,
 } from "@/data/factories";
 import { isApiCall } from "@/lib/request-matchers";
 import {
+  buildAcademicSession,
   buildFeeInvoice,
   buildFeePayment,
   buildFeeRefund,
@@ -28,7 +30,9 @@ import {
   jobsModule,
   type JobStub,
   type MockApi,
+  schoolOrganizationModule,
   studentsModule,
+  VOUCHER_RUN_FILE_ID,
 } from "@/mocks";
 
 /**
@@ -253,6 +257,7 @@ const accountant = buildUser({
   permissions: FEES_PAYMENTS_ACCOUNTANT_PERMISSIONS,
 });
 const someoneElse = uuid();
+const VOUCHER_RUN_FILE_URL = "https://storage.e2e.test/objects/fee-vouchers.bin";
 
 function stubPaymentsApi(
   mockApi: MockApi,
@@ -286,7 +291,11 @@ function stubPaymentsApi(
       jobs,
       actorId: state.actorId,
     }),
-    jobsModule({ jobs }),
+    jobsModule({
+      jobs,
+      downloadRoute: "voucher-runs",
+      files: [{ id: VOUCHER_RUN_FILE_ID, downloadUrl: VOUCHER_RUN_FILE_URL }],
+    }),
   );
   return { invoices, payments, vouchers, refunds, imports };
 }
@@ -463,6 +472,73 @@ test.describe("the payments page, as the accountant", () => {
     await expect(
       second.getByText("A paid voucher cannot be voided. Refund the payment instead."),
     ).toBeVisible();
+  });
+
+  test("print a period's vouchers, then see the counts and the invoice it skipped", async ({
+    page,
+    mockApi,
+    feePaymentsPage,
+    signedIn: _signedIn,
+  }) => {
+    const session = buildAcademicSession({ id: ORG_IDS.currentSession, name: "2026-27" });
+    const inPeriod = { academic_session: session.id, period_label: "2026-10" };
+    const fresh = owing({ ...inPeriod, invoice_no: "INV-E2E-0101" });
+    const held = owing({ ...inPeriod, invoice_no: "INV-E2E-0102" });
+    const { vouchers } = stubPaymentsApi(mockApi, {
+      invoices: [fresh, held],
+      vouchers: [
+        buildFeeVoucher({
+          fee_invoice: held.id,
+          provider: "bank_branch",
+          consumer_number: "5555555555",
+          amount: "900.00",
+        }),
+      ],
+      actorId: accountant.id,
+    });
+    mockApi.use(schoolOrganizationModule({ academicSessions: [session] }));
+    await page.route(VOUCHER_RUN_FILE_URL, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/pdf",
+        // Cross-origin, so this header is what makes the browser download it.
+        headers: { "content-disposition": 'attachment; filename="fee-vouchers.pdf"' },
+        body: "%PDF-1.4 e2e run",
+      }),
+    );
+    await feePaymentsPage.gotoTab("vouchers");
+
+    await feePaymentsPage.button("Print vouchers").click();
+    const dialog = feePaymentsPage.dialog("Print vouchers");
+    await dialog.getByRole("combobox", { name: "Billing period", exact: true }).click();
+    await feePaymentsPage.option("2026-10 (2 invoices)").click();
+    const asked = page.waitForRequest((r) => isApiCall(r, "POST", /\/vouchers:issue-run$/));
+    const download = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Print vouchers", exact: true }).click();
+    const request = await asked;
+    expect(request.headers()["idempotency-key"]).toBeTruthy();
+    expect(request.postDataJSON()).toEqual({
+      academic_session_id: session.id,
+      period_label: "2026-10",
+      provider: "bank_branch",
+    });
+
+    // The PDF arrives, and the result stays: one new slip, one invoice left for the office.
+    expect((await download).url()).toBe(VOUCHER_RUN_FILE_URL);
+    await expect(dialog.getByText("1 new voucher issued")).toBeVisible();
+    await expect(dialog.getByText("1 invoice skipped")).toBeVisible();
+    await expect(dialog.getByRole("link", { name: "INV-E2E-0102" })).toHaveAttribute(
+      "href",
+      `/fees/invoices/${held.id}`,
+    );
+    await expect(dialog.getByText(/Voucher 5555555555\./)).toBeVisible();
+    expect(vouchers).toHaveLength(2);
+
+    // The list behind it has the new slip, and the result can be opened again.
+    await dialog.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(feePaymentsPage.row("vouchers", "INV-E2E-0101")).toBeVisible();
+    await feePaymentsPage.button("Last print result").click();
+    await expect(dialog.getByText("1 new voucher issued")).toBeVisible();
   });
 
   test("download a receipt and a voucher in the thermal layout", async ({

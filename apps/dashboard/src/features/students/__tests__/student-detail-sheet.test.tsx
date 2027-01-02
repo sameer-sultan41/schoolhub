@@ -182,9 +182,11 @@ describe("StudentDetailSheet", () => {
         row={studentRow()}
         canUpdate
         canWithdraw
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
         onWithdraw={jest.fn()}
+        onDelete={jest.fn()}
       />,
     );
 
@@ -203,9 +205,11 @@ describe("StudentDetailSheet", () => {
         row={studentRow({ admissionNumber: "2026-0001" })}
         canUpdate
         canWithdraw
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
         onWithdraw={jest.fn()}
+        onDelete={jest.fn()}
       />,
     );
 
@@ -225,9 +229,11 @@ describe("StudentDetailSheet", () => {
         row={studentRow()}
         canUpdate
         canWithdraw
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
         onWithdraw={jest.fn()}
+        onDelete={jest.fn()}
       />,
     );
 
@@ -250,9 +256,11 @@ describe("StudentDetailSheet", () => {
         row={studentRow()}
         canUpdate
         canWithdraw
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
         onWithdraw={jest.fn()}
+        onDelete={jest.fn()}
       />,
     );
 
@@ -273,9 +281,11 @@ describe("StudentDetailSheet", () => {
         row={studentRow()}
         canUpdate
         canWithdraw
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
         onWithdraw={jest.fn()}
+        onDelete={jest.fn()}
       />,
     );
 
@@ -295,9 +305,11 @@ describe("StudentDetailSheet", () => {
         row={studentRow({ status: "graduated" })}
         canUpdate
         canWithdraw
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
         onWithdraw={jest.fn()}
+        onDelete={jest.fn()}
       />,
     );
 
@@ -313,9 +325,11 @@ describe("StudentDetailSheet", () => {
         row={studentRow({ status: "graduated" })}
         canUpdate
         canWithdraw
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
         onWithdraw={jest.fn()}
+        onDelete={jest.fn()}
       />,
     );
 
@@ -332,14 +346,38 @@ describe("StudentDetailSheet", () => {
         row={studentRow({ status: "active" })}
         canUpdate
         canWithdraw
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
         onWithdraw={jest.fn()}
+        onDelete={jest.fn()}
       />,
     );
 
     await screen.findByText(/active/i);
     expect(screen.getByRole("button", { name: /withdraw/i })).toBeInTheDocument();
+  });
+
+  it("calls onDelete from the footer's Delete button, whatever the status", async () => {
+    mockFetchStudentById.mockResolvedValue(studentDetail({ status: "graduated" }));
+    const onDelete = jest.fn();
+
+    renderWithProviders(
+      <StudentDetailSheet
+        row={studentRow({ id: "stu-9", name: "Ayesha Khan", status: "graduated" })}
+        canUpdate
+        canWithdraw
+        canDelete
+        onOpenChange={jest.fn()}
+        onEdit={jest.fn()}
+        onWithdraw={jest.fn()}
+        onDelete={onDelete}
+      />,
+    );
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Delete" }));
+
+    expect(onDelete).toHaveBeenCalledWith("stu-9", "Ayesha Khan");
   });
 
   it("hides Edit when canUpdate is false", async () => {
@@ -350,9 +388,11 @@ describe("StudentDetailSheet", () => {
         row={studentRow()}
         canUpdate={false}
         canWithdraw={false}
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
         onWithdraw={jest.fn()}
+        onDelete={jest.fn()}
       />,
     );
 
@@ -369,9 +409,11 @@ describe("StudentDetailSheet", () => {
         row={studentRow({ id: "stu-9" })}
         canUpdate
         canWithdraw
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={onEdit}
         onWithdraw={jest.fn()}
+        onDelete={jest.fn()}
       />,
     );
 
@@ -400,9 +442,11 @@ describe("StudentDetailSheet", () => {
         row={studentRow({ id: "stu-9" })}
         canUpdate
         canWithdraw
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={onEdit}
         onWithdraw={jest.fn()}
+        onDelete={jest.fn()}
       />,
     );
     await user.click(await screen.findByRole("tab", { name: "Certificates" }));
@@ -424,9 +468,11 @@ describe("StudentDetailSheet", () => {
         row={studentRow({ id: "stu-9", name: "Ayesha Khan", status: "active" })}
         canUpdate
         canWithdraw
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
         onWithdraw={onWithdraw}
+        onDelete={jest.fn()}
       />,
     );
 
@@ -443,9 +489,11 @@ describe("StudentDetailSheet", () => {
         row={studentRow()}
         canUpdate
         canWithdraw
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
         onWithdraw={jest.fn()}
+        onDelete={jest.fn()}
       />,
     );
 
@@ -474,9 +522,11 @@ describe("StudentDetailSheet", () => {
         row={studentRow()}
         canUpdate
         canWithdraw
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
         onWithdraw={jest.fn()}
+        onDelete={jest.fn()}
       />,
     );
 
@@ -495,9 +545,11 @@ describe("StudentDetailSheet", () => {
         row={studentRow()}
         canUpdate
         canWithdraw
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
         onWithdraw={jest.fn()}
+        onDelete={jest.fn()}
       />,
     );
 
@@ -521,9 +573,11 @@ describe("StudentDetailSheet", () => {
         row={studentRow()}
         canUpdate
         canWithdraw
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={jest.fn()}
         onWithdraw={jest.fn()}
+        onDelete={jest.fn()}
       />,
     );
 
@@ -566,9 +620,11 @@ describe("StudentDetailSheet — mobile drawer", () => {
         row={studentRow({ id: "stu-9", name: "Ayesha Khan", status: "active" })}
         canUpdate
         canWithdraw
+        canDelete={false}
         onOpenChange={jest.fn()}
         onEdit={onEdit}
         onWithdraw={onWithdraw}
+        onDelete={jest.fn()}
       />,
     );
     await screen.findByText(studentRow().admissionNumber);

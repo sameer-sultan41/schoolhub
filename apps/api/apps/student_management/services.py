@@ -829,6 +829,21 @@ def lock_student_for_delete(student: Student) -> None:
         raise Conflict(f"Cannot delete this student: {'; '.join(blockers)}.")
 
 
+def remove_active_enrollments(student: Student, *, actor_id: uuid.UUID) -> list[uuid.UUID]:
+    """Take a student being deleted out of their class, and return the removed enrollments' ids.
+
+    Left live, a row would keep the seat and roll number, and still be billed and promoted. Ended
+    ones stay as history. The caller holds the student's lock.
+    """
+    active = StudentEnrollment.objects.alive().filter(
+        student=student, status=EnrollmentStatus.ACTIVE
+    )
+    ids = list(active.values_list("pk", flat=True))
+    now = timezone.now()
+    active.update(deleted_at=now, updated_by=actor_id, updated_at=now)
+    return ids
+
+
 @transaction.atomic
 def withdraw_student(
     *,

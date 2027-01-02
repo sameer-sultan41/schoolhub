@@ -2473,6 +2473,8 @@ def apply_settlement_rows(
         # missing voucher.
         try:
             with transaction.atomic():
+                # The invoice first, as every other path locks it: the other order can deadlock.
+                FeeInvoice.objects.select_for_update().get(pk=voucher.fee_invoice_id)
                 # Re-fetched and locked, not the `vouchers` dict's snapshot from
                 # before the loop started: a voucher can go `void` mid-import —
                 # a family settling at the counter while this exact file is
@@ -2565,14 +2567,16 @@ def expire_tenant_vouchers(tenant_id: uuid.UUID) -> int:
     expired voucher still sitting `issued` would be matched by a late settlement
     file and post a payment for an amount the invoice may no longer owe.
     """
-    return (
-        FeeVoucher.objects.alive()
-        .filter(status=VoucherStatus.ISSUED, due_date__lt=timezone.localdate())
-        .update(
-            status=VoucherStatus.EXPIRED,
-            voided_reason="The voucher passed its due date unpaid.",
-            updated_at=timezone.now(),
-        )
+    issued = FeeVoucher.objects.alive().filter(status=VoucherStatus.ISSUED)
+    return expire_lapsed_vouchers(issued, today=timezone.localdate())
+
+
+def expire_lapsed_vouchers(issued: models.QuerySet[FeeVoucher], *, today: datetime.date) -> int:
+    """Mark those of ``issued`` past their date expired. Shared by the sweep and a voucher run."""
+    return issued.filter(due_date__lt=today).update(
+        status=VoucherStatus.EXPIRED,
+        voided_reason="The voucher passed its due date unpaid.",
+        updated_at=timezone.now(),
     )
 
 

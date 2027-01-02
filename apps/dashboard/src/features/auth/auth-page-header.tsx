@@ -8,10 +8,13 @@ export function AuthPageHeader({
   title,
   subtitle,
   focusOnMount = false,
+  as: Heading = "h1",
 }: {
   title: string;
   subtitle?: ReactNode;
   focusOnMount?: boolean;
+  /** "h2" for a step shown inside a page that has its own title. */
+  as?: "h1" | "h2";
 }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -20,13 +23,13 @@ export function AuthPageHeader({
 
   return (
     <div className="space-y-1">
-      <h1
+      <Heading
         ref={headingRef}
         tabIndex={focusOnMount ? -1 : undefined}
         className="font-heading text-lg font-semibold text-foreground outline-none"
       >
         {title}
-      </h1>
+      </Heading>
       {subtitle ? <p className="text-sm text-muted-foreground">{subtitle}</p> : null}
     </div>
   );

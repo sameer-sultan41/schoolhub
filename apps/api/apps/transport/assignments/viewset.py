@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from functools import partial
 from typing import TYPE_CHECKING
 
@@ -12,12 +12,15 @@ from rest_framework.response import Response
 
 from apps.student_management.models import Student
 from apps.student_management.services import STUDENT_SCOPE
-from apps.transport.assignments import services
+from apps.transport.assignments import services, session_copy
 from apps.transport.assignments.filters import TransportAssignmentFilterSet
 from apps.transport.assignments.serializers import (
     AssignTransportSerializer,
     BulkAssignResultSerializer,
     BulkAssignTransportSerializer,
+    CopyRidersPreviewSerializer,
+    CopyRidersQuerySerializer,
+    CopyRidersSerializer,
     DecideAssignmentSerializer,
     EndAssignmentSerializer,
     TransportAssignmentSerializer,
@@ -114,6 +117,8 @@ class TransportAssignmentViewSet(
         "destroy": ASSIGNMENT_ASSIGN,
         "end": ASSIGNMENT_ASSIGN,
         "bulk_assign": ASSIGNMENT_ASSIGN,
+        "preview_copy": ASSIGNMENT_ASSIGN,
+        "copy_riders": ASSIGNMENT_ASSIGN,
         "approve": ASSIGNMENT_APPROVE,
         "reject": ASSIGNMENT_APPROVE,
     }
@@ -234,10 +239,60 @@ class TransportAssignmentViewSet(
             actor_id=request.user.pk,
             assert_reach=self._assert_reach,
         )
+        return self._bulk_results(outcomes)
+
+    @extend_schema(
+        summary="Check a route's riders before copying them to the next session",
+        parameters=[CopyRidersQuerySerializer],
+        responses={200: CopyRidersPreviewSerializer},
+    )
+    def preview_copy(self, request: Request) -> Response:
+        """Each rider with `ready`, `already_assigned` or `refused` and a code. Each is checked
+        alone, so more can be ready than there are seats: the copy decides."""
+        query = CopyRidersQuerySerializer(
+            data=request.query_params, context=self.get_serializer_context()
+        )
+        query.is_valid(raise_exception=True)
+        # The copy's own refusal for a route shared by every campus.
+        self._assert_reach(query.validated_data["route"].campus_id)
+        preview = session_copy.preview_copy(
+            route=query.validated_data["route"],
+            source_session=query.validated_data["source_session"],
+            academic_session=query.validated_data["academic_session"],
+            start_date=query.validated_data.get("start_date"),
+            students=assignable_students(request.user),
+            actor_id=request.user.pk,
+        )
+        return Response({"data": CopyRidersPreviewSerializer(preview).data})
+
+    @extend_schema(
+        summary="Copy chosen riders of a route to the next session",
+        request=CopyRidersSerializer,
+        responses={200: BulkAssignResultSerializer},
+    )
+    def copy_riders(self, request: Request) -> Response:
+        """Same route and stops. Everything is checked again, for each student on their own, and
+        one who already has a ride there is `already_assigned`, so sending it twice is safe."""
+        body = CopyRidersSerializer(data=request.data, context=self.get_serializer_context())
+        body.is_valid(raise_exception=True)
+        outcomes = session_copy.copy_riders(
+            student_ids=body.validated_data["student_ids"],
+            students=assignable_students(request.user),
+            route_id=body.validated_data["route"].pk,
+            source_session=body.validated_data["source_session"],
+            academic_session_id=body.validated_data["academic_session"].pk,
+            start_date=body.validated_data["start_date"],
+            actor_id=request.user.pk,
+            assert_reach=self._assert_reach,
+        )
+        return self._bulk_results(outcomes)
+
+    def _bulk_results(self, outcomes: Sequence[services.BulkOutcome]) -> Response:
+        """Audit each new ride and answer with every student's outcome."""
         for outcome in outcomes:
             if (ride := outcome.assignment) is not None:
                 record_audit(
-                    request,
+                    self.request,
                     "assign",
                     ride,
                     after={

@@ -135,7 +135,7 @@ describe("MfaEnrollForm", () => {
     expect(await screen.findByText("AAAA-BBBB-CCCC-DDDD")).toBeInTheDocument();
     expect(screen.getByText("BBBB-CCCC-DDDD-AAAA")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Save your recovery codes" })).toHaveFocus();
-    const proceed = screen.getByRole("button", { name: "Continue to the console" });
+    const proceed = screen.getByRole("button", { name: "Continue" });
     expect(proceed).toBeDisabled();
 
     await user.click(screen.getByLabelText(/saved these codes/i));

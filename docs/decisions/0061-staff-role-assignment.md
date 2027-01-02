@@ -43,6 +43,7 @@ exit reasons.
    The dashboard pre-selects `all` and says what `assigned` leaves out.
 5. **A school keeps an owner.** Removing or narrowing the last active, school-wide `school_owner`
    is a 409, decided with the school's owner assignments locked. Nobody removes their own last role.
+   *Added 2026-12-28:* exiting or deleting the staff record of that owner is refused the same way.
 6. **Giving yourself another role is allowed,** within rule 2. In a small school the owner also
    teaches. It is audited like any other change.
 7. **The key is `staff.staff.update`,** which already guards `:invite`. The routes sit under the
