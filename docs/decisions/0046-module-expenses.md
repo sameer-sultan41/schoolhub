@@ -27,6 +27,8 @@ Fines already solve a similar problem: a module raises a fine under
 4. **A repeat call is safe.** It returns the live expense. If the category, amount, tax or payment
    method differs, it is refused with 422, because the approver may already have read the first
    version. Two simultaneous first calls create one expense and use one number.
+   *Amended by [ADR-0076](0076-expense-payment-method-at-approval.md):* a call without a payment
+   method matches any recorded one.
 5. **The source is read-only in the API.** It is returned on an expense and ignored when sent.
 6. **Finance can open the bill.** `GET /expenses/{id}/receipt` returns a download link under
    `fees.expense.view`, so an approver needs no key from the module that uploaded the file.
@@ -55,7 +57,7 @@ Fines already solve a similar problem: a module raises a fine under
 - A module that adds a cost passes its own record's id as the source and needs no table in finance.
 - The calling module checks that its user may use the campus and the file. The service checks only
   that they belong to the tenant and that the upload finished.
-- The caller should pass `payment_method` when it knows it. Approval credits the bank account when
-  the method is missing, which is wrong for a cash purchase.
+- The caller should pass `payment_method` when it knows it. The approver has to choose one when it is
+  missing ([ADR-0076](0076-expense-payment-method-at-approval.md)).
 - To correct a submitted cost, finance rejects it (or reverses an approved one) and the module
   records it again.

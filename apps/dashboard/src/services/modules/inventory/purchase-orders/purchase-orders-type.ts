@@ -11,6 +11,7 @@ export type PurchaseOrderItemType = ApiSchemas["PurchaseOrderItemTypeEnum"];
 export type PurchaseOrderLineInput = ApiSchemas["PurchaseOrderLine"];
 export type PurchaseOrderInput = ApiSchemas["PurchaseOrderCreate"];
 export type PurchaseOrderUpdateInput = ApiSchemas["PatchedPurchaseOrderUpdate"];
+export type PurchaseOrderPlaceInput = ApiSchemas["PurchaseOrderPlace"];
 export type PurchaseReceiptRecord = ApiSchemas["PurchaseReceipt"];
 export type PurchaseReceiveInput = ApiSchemas["PurchaseReceive"];
 export type PurchaseOrderMatch = ApiSchemas["OrderMatch"];

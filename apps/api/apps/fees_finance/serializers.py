@@ -1104,6 +1104,14 @@ class ExpenseSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class ApproveExpenseSerializer(serializers.Serializer):
+    """`:approve` — how it is paid, for an expense recorded without a method."""
+
+    payment_method = serializers.ChoiceField(
+        choices=PaymentMethod.choices, required=False, allow_null=True
+    )
+
+
 class BudgetSerializer(serializers.ModelSerializer):
     class Meta:
         model = Budget

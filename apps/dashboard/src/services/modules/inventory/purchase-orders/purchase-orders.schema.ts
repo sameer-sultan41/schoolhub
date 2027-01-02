@@ -102,6 +102,32 @@ export function createPurchaseOrderFormSchema(messages: PurchaseOrderFormMessage
 export type PurchaseOrderFormValues = z.infer<ReturnType<typeof createPurchaseOrderFormSchema>>;
 export type PurchaseOrderLineFormValues = PurchaseOrderFormValues["lines"][number];
 
+export type PlaceOrderFormMessages = Record<"dateInvalid" | "future", string>;
+
+export const PLACE_ORDER_FORM_MESSAGE_KEYS: PlaceOrderFormMessages = {
+  dateInvalid: "dateInvalid",
+  future: "future",
+};
+
+/** The schema of the form that marks an order as ordered. `today` is the school's date; without it
+ * a blank date is sent as none, which the server takes as today. */
+export function createPlaceOrderFormSchema(
+  messages: PlaceOrderFormMessages,
+  today: string | undefined,
+) {
+  return z.object({
+    order_date: z
+      .string()
+      .refine(
+        (value) => isIsoDate(value) || (value === "" && today === undefined),
+        messages.dateInvalid,
+      )
+      .refine((value) => today === undefined || value <= today, messages.future),
+  });
+}
+
+export type PlaceOrderFormValues = z.infer<ReturnType<typeof createPlaceOrderFormSchema>>;
+
 /** The receive form's messages, passed in translated. */
 export interface ReceiveFormMessages extends Record<
   | "tooLong"

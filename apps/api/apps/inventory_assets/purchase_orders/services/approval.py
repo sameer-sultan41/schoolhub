@@ -13,6 +13,7 @@ from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
+from apps.inventory_assets.dates import assert_not_future
 from apps.inventory_assets.models import (
     PurchaseOrder,
     PurchaseOrderItem,
@@ -191,17 +192,27 @@ def reject_order(
 
 @transaction.atomic
 def place_order(
-    orders: QuerySet[PurchaseOrder], order_id: uuid.UUID, *, user: AbstractBaseUser
+    orders: QuerySet[PurchaseOrder],
+    order_id: uuid.UUID,
+    *,
+    order_date: datetime.date | None = None,
+    user: AbstractBaseUser,
 ) -> OrderUpdate:
-    """Record that an approved order was sent to its supplier, today in the school's zone."""
+    """Record that an approved order was sent to its supplier.
+
+    ``order_date`` is the school's today unless given. It may precede the approval, and even the
+    draft: a purchase can be entered after it was made.
+    """
     order = lock_order(orders, order_id)
     assert_status(order, PurchaseOrderStatus.APPROVED, refusal=NOT_APPROVED)
+    if order_date is not None:
+        assert_not_future(order_date, tenant_id=order.tenant_id, field="order_date")
     resolve_supplier(tenant_id=order.tenant_id, supplier_id=order.supplier_id)
     return change_order(
         order,
         user,
         status=PurchaseOrderStatus.ORDERED,
-        order_date=order.tenant.local_date(),
+        order_date=order_date or order.tenant.local_date(),
         ordered_at=timezone.now(),
     )
 

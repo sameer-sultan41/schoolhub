@@ -116,8 +116,7 @@ def close_run(run_id: uuid.UUID) -> None:
     ReportSchedule.objects.filter(pk=run.schedule_id, last_run_at=run.scheduled_for).update(
         last_run_status=run.status, updated_at=timezone.now()
     )
-    if run.status == ScheduleRunStatus.FAILED:
-        notifications.notify_run_failed(run)
+    notifications.notify_if_unsent(run)
 
 
 def finish_delivery(

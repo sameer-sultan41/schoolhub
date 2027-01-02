@@ -69,7 +69,7 @@ export function subjectPerformanceRow(
     subject_name: "Mathematics",
     class_name: "Grade 7",
     max_marks: 100,
-    pass_marks: 33,
+    theory_pass_marks: 33,
     students: 28,
     average_marks: 64.5,
     highest_marks: 98,

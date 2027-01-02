@@ -28,6 +28,11 @@ export class LoginPage extends BasePage {
     return this.page.getByRole("button", { name: /sign in|signing in/i });
   }
 
+  /** The platform's logo beside the form, on every signed-out page. */
+  get logo(): Locator {
+    return this.page.getByRole("link", { name: "SchoolHub", exact: true });
+  }
+
   async fill(credentials: LoginCredentials): Promise<void> {
     await this.identifier.fill(credentials.identifier);
     await this.password.fill(credentials.password);

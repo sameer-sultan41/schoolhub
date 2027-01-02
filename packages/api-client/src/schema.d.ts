@@ -5423,6 +5423,8 @@ export interface paths {
         /**
          * @description `POST /expenses/{id}:approve` — and post it to the ledger.
          *
+         *     `payment_method` is required when the expense has none, and cannot change one it has.
+         *
          *     The submitter cannot approve their own, checked in `services` for the
          *     reason refunds' equivalent is: the rule is the module's and has to hold
          *     through any door.
@@ -12086,7 +12088,7 @@ export interface paths {
         put?: never;
         /**
          * Place an approved purchase order
-         * @description `POST /purchase-orders/{id}:order` — sent to the supplier today.
+         * @description `POST /purchase-orders/{id}:order` — sent to the supplier, today unless dated.
          */
         post: operations["purchase_orders_:order_create"];
         delete?: never;
@@ -12764,42 +12766,7 @@ export interface paths {
         get: operations["report_schedules_retrieve"];
         put?: never;
         post?: never;
-        /**
-         * @description Applies tenant + record-scope narrowing and writes audit entries.
-         *
-         *     Subclasses declare::
-         *
-         *         required_feature = "module.students"   # optional; None means "core, ungated"
-         *         required_permission = "students.student.view"
-         *         required_permission_map = {"create": "students.student.create", ...}
-         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
-         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
-         *
-         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
-         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
-         *     ahead of the feature-level (permission-key) check, and DRF evaluates
-         *     ``permission_classes`` in list order.
-         *
-         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
-         *     means more than one column — a guardian's own children, say — the model
-         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
-         *     it, the same way ``filter_assigned_to_user`` already works for
-         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
-         *
-         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
-         *     resource in a module tends to have — a child table (a student's guardians,
-         *     documents, …) has no such column of its own. Getting this wrong is not a
-         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
-         *     whatever this names, so a table without that column raises ``FieldError``
-         *     for every campus-scoped user the moment they hit the endpoint — override it
-         *     per child viewset rather than leaving the default.
-         *
-         *     A route whose declaration is not the read key (an update, a delete, a colon
-         *     action) is scoped by the read key and then by its own, so its target must be
-         *     one the caller may read as well as act on. The read key is
-         *     ``required_permission`` unless ``scope_read_permission`` names another, and
-         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
-         */
+        /** @description Your own, or with `reports.report-schedule.oversee` one its owner cannot use any more. */
         delete: operations["report_schedules_destroy"];
         options?: never;
         head?: never;
@@ -19803,6 +19770,10 @@ export interface components {
         ApproveDecision: {
             /** @default  */
             seat_override_reason: string;
+        };
+        /** @description `:approve` — how it is paid, for an expense recorded without a method. */
+        ApproveExpense: {
+            payment_method?: components["schemas"]["PaymentMethodEnum"] | null;
         };
         /** @description A role a chain's `role` step may name (`GET /leave-policies/approver-roles`). */
         ApproverRole: {
@@ -30991,6 +30962,13 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        PurchaseOrderPlace: {
+            /**
+             * Format: date
+             * @description When the order went to the supplier, never after the school's today; today when left out.
+             */
+            order_date?: string | null;
+        };
         PurchaseOrderReject: {
             /**
              * Format: date-time
@@ -31507,7 +31485,7 @@ export interface components {
             kind: components["schemas"]["ReportColumnKindEnum"];
         };
         /** @enum {string} */
-        ReportColumnKeyEnum: "absent" | "absent_days" | "academic_session" | "accepted" | "accession_no" | "account_type" | "actual" | "adjustment_days" | "admission_number" | "ageing_bucket" | "amount" | "applicant_name" | "application_no" | "applications" | "approvals" | "approved" | "approved_by" | "asset_tag" | "attendance_rate" | "authors" | "available_days" | "average_cost" | "average_late_minutes" | "average_lead_days" | "average_marks" | "average_percentage" | "average_score" | "average_uses" | "balance" | "bank_name" | "billed_value" | "book_category_name" | "book_title" | "bucket_0_30" | "bucket_31_60" | "bucket_61_90" | "bucket_90_plus" | "budgeted" | "campaign_name" | "campus" | "campus_name" | "canceled" | "capacity" | "carried_forward_days" | "category" | "category_code" | "category_name" | "certificate_type" | "check_in_time" | "check_out_time" | "class_name" | "closed_on" | "code" | "completed" | "completed_work" | "condition" | "conversion_rate" | "copies_held" | "cost" | "cost_per_km" | "count" | "counted_days" | "counted_quantity" | "current_level" | "date" | "date_from" | "date_to" | "day" | "day_part" | "days_count" | "days_late" | "days_out" | "days_out_of_service" | "days_waiting" | "decided_at" | "decision" | "decision_status" | "department" | "department_name" | "description" | "designation_name" | "difficulty" | "distance_km" | "documents_pending" | "documents_rejected" | "documents_verified" | "downtime_days" | "draft" | "due_on" | "employee_number" | "end_date" | "enquiries" | "enrolled" | "entered" | "entitled_days" | "exception" | "exempt" | "expected" | "expected_amount" | "expected_quantity" | "expense_category" | "expense_date" | "expense_no" | "failed" | "first_name" | "fitness_expiry" | "full_name" | "generated_count" | "gpa" | "grade" | "grant_type" | "granted_at" | "guardian_name" | "guardian_phone" | "guardians_with_access" | "highest_marks" | "highest_percentage" | "holder" | "holder_name" | "insurance_expiry" | "interview_score" | "interview_status" | "interviewed" | "interviewer_name" | "invoice_count" | "invoiced_amount" | "is_duplicate" | "is_paid" | "is_passing" | "issued_by" | "issued_count" | "issued_on" | "issues" | "item" | "jobs" | "last_lapsed_offer_expired_at" | "last_name" | "late_count" | "late_days" | "late_minutes" | "leads" | "leave_days" | "leave_type_name" | "leave_types" | "level_count" | "locale" | "locked" | "locked_at" | "loss_rate" | "lost" | "lowest_marks" | "lowest_percentage" | "make_model" | "marked_lost" | "marked_withdrawn" | "max_marks" | "max_percent" | "member_name" | "member_no" | "member_type" | "method" | "min_percent" | "minutes" | "missing" | "month" | "name" | "net" | "no_show" | "not_yet_due" | "notices_read" | "notices_sent" | "offer_expires_at" | "offers_lapsed_in_class" | "order_count" | "ordered_value" | "outcome" | "outstanding_value" | "over_billed_amount" | "overall_rate" | "overdrawn" | "overdue_follow_ups" | "owner_name" | "ownership" | "pass_marks" | "pass_rate" | "passed" | "pending_days" | "pending_fines" | "percentage" | "period_end" | "period_name" | "period_start" | "present_days" | "purchase_cost" | "purchase_date" | "quantity" | "questions" | "rank_in_class" | "rank_in_section" | "read_rate" | "reason" | "received_by" | "received_not_billed" | "received_value" | "recommended" | "refunded" | "registration_no" | "remarks" | "renewals_of_issued_loans" | "returns" | "revoked_by" | "revoked_on" | "route_name" | "routes" | "sat" | "scanned" | "scheduled" | "seat_fill_rate" | "seats" | "seats_filled" | "seats_free" | "seats_taken" | "seats_target" | "section_name" | "serial_number" | "session_name" | "shift" | "signed_in_last_30_days" | "signed_in_since_recorded" | "sku" | "staff_name" | "stage" | "start_date" | "state" | "status" | "student_name" | "students" | "subject_name" | "submitted" | "submitted_at" | "submitted_on" | "supplier" | "tax" | "tax_amount" | "template_code" | "template_name" | "title" | "total" | "total_credit" | "total_debit" | "total_early_departure_minutes" | "total_late_minutes" | "total_max_marks" | "total_obtained_marks" | "total_outstanding" | "total_uses" | "unbilled_amount" | "unit" | "unit_cost" | "unpaid_days" | "used_days" | "utilisation_percent" | "utilization_percent" | "value" | "value_type" | "variance" | "variance_value" | "vehicle_type" | "vendor_name" | "version" | "waitlist_position" | "waitlisted_at" | "waived_amount" | "withheld" | "working_days";
+        ReportColumnKeyEnum: "absent" | "absent_days" | "academic_session" | "accepted" | "accession_no" | "account_type" | "actual" | "adjustment_days" | "admission_number" | "ageing_bucket" | "amount" | "applicant_name" | "application_no" | "applications" | "approvals" | "approved" | "approved_by" | "asset_tag" | "attendance_rate" | "authors" | "available_days" | "average_cost" | "average_late_minutes" | "average_lead_days" | "average_marks" | "average_percentage" | "average_score" | "average_uses" | "balance" | "bank_name" | "billed_value" | "book_category_name" | "book_title" | "bucket_0_30" | "bucket_31_60" | "bucket_61_90" | "bucket_90_plus" | "budgeted" | "campaign_name" | "campus" | "campus_name" | "canceled" | "capacity" | "carried_forward_days" | "category" | "category_code" | "category_name" | "certificate_type" | "check_in_time" | "check_out_time" | "class_name" | "closed_on" | "code" | "completed" | "completed_work" | "condition" | "conversion_rate" | "copies_held" | "cost" | "cost_per_km" | "count" | "counted_days" | "counted_quantity" | "current_level" | "date" | "date_from" | "date_to" | "day" | "day_part" | "days_count" | "days_late" | "days_out" | "days_out_of_service" | "days_waiting" | "decided_at" | "decision" | "decision_status" | "department" | "department_name" | "description" | "designation_name" | "difficulty" | "distance_km" | "documents_pending" | "documents_rejected" | "documents_verified" | "downtime_days" | "draft" | "due_on" | "employee_number" | "end_date" | "enquiries" | "enrolled" | "entered" | "entitled_days" | "exception" | "exempt" | "expected" | "expected_amount" | "expected_quantity" | "expense_category" | "expense_date" | "expense_no" | "failed" | "first_name" | "fitness_expiry" | "full_name" | "generated_count" | "gpa" | "grade" | "grant_type" | "granted_at" | "guardian_name" | "guardian_phone" | "guardians_with_access" | "highest_marks" | "highest_percentage" | "holder" | "holder_name" | "insurance_expiry" | "interview_score" | "interview_status" | "interviewed" | "interviewer_name" | "invoice_count" | "invoiced_amount" | "is_duplicate" | "is_paid" | "is_passing" | "issued_by" | "issued_count" | "issued_on" | "issues" | "item" | "jobs" | "last_lapsed_offer_expired_at" | "last_name" | "late_count" | "late_days" | "late_minutes" | "leads" | "leave_days" | "leave_type_name" | "leave_types" | "level_count" | "locale" | "locked" | "locked_at" | "loss_rate" | "lost" | "lowest_marks" | "lowest_percentage" | "make_model" | "marked_lost" | "marked_withdrawn" | "max_marks" | "max_percent" | "member_name" | "member_no" | "member_type" | "method" | "min_percent" | "minutes" | "missing" | "month" | "name" | "net" | "no_show" | "not_yet_due" | "notices_read" | "notices_sent" | "offer_expires_at" | "offers_lapsed_in_class" | "order_count" | "ordered_value" | "outcome" | "outstanding_value" | "over_billed_amount" | "overall_rate" | "overdrawn" | "overdue_follow_ups" | "owner_name" | "ownership" | "pass_rate" | "passed" | "pending_days" | "pending_fines" | "percentage" | "period_end" | "period_name" | "period_start" | "present_days" | "purchase_cost" | "purchase_date" | "quantity" | "questions" | "rank_in_class" | "rank_in_section" | "read_rate" | "reason" | "received_by" | "received_not_billed" | "received_value" | "recommended" | "refunded" | "registration_no" | "remarks" | "renewals_of_issued_loans" | "returns" | "revoked_by" | "revoked_on" | "route_name" | "routes" | "sat" | "scanned" | "scheduled" | "seat_fill_rate" | "seats" | "seats_filled" | "seats_free" | "seats_taken" | "seats_target" | "section_name" | "serial_number" | "session_name" | "shift" | "signed_in_last_30_days" | "signed_in_since_recorded" | "sku" | "staff_name" | "stage" | "start_date" | "state" | "status" | "student_name" | "students" | "subject_name" | "submitted" | "submitted_at" | "submitted_on" | "supplier" | "tax" | "tax_amount" | "template_code" | "template_name" | "theory_pass_marks" | "title" | "total" | "total_credit" | "total_debit" | "total_early_departure_minutes" | "total_late_minutes" | "total_max_marks" | "total_obtained_marks" | "total_outstanding" | "total_uses" | "unbilled_amount" | "unit" | "unit_cost" | "unpaid_days" | "used_days" | "utilisation_percent" | "utilization_percent" | "value" | "value_type" | "variance" | "variance_value" | "vehicle_type" | "vendor_name" | "version" | "waitlist_position" | "waitlisted_at" | "waived_amount" | "withheld" | "working_days";
         /**
          * @description * `text` - text
          *     * `date` - date
@@ -31733,8 +31711,10 @@ export interface components {
             readonly last_run_at: string | null;
             last_run_status: components["schemas"]["ReportScheduleRunStatusEnum"] | null;
             readonly owner_name: string | null;
-            /** @description Only the owner can change, resume or delete it. */
+            /** @description Only the owner can change or resume it. */
             readonly is_own: boolean;
+            /** @description False when the owner is not active staff, or may no longer open or stop their schedules or export the report. Someone who oversees schedules can then delete it. */
+            readonly owner_can_use: boolean;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -34181,7 +34161,12 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
-        /** @description `reports.subject_performance`: one exam-subject's theory marks, absent/exempt left out. */
+        /**
+         * @description `reports.subject_performance`: one exam-subject, absent/exempt left out.
+         *
+         *     Submitted or locked marks only. Marks and `max_marks` are theory and practical together;
+         *     `theory_pass_marks` leaves the practical's out.
+         */
         SubjectPerformanceReportRow: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -34195,7 +34180,7 @@ export interface components {
             /** Format: double */
             readonly max_marks: number;
             /** Format: double */
-            readonly pass_marks: number;
+            readonly theory_pass_marks: number;
             readonly students: number;
             /** Format: double */
             readonly average_marks: number | null;
@@ -42488,7 +42473,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApproveExpense"];
+                "application/x-www-form-urlencoded": components["schemas"]["ApproveExpense"];
+                "multipart/form-data": components["schemas"]["ApproveExpense"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -45753,7 +45744,7 @@ export interface operations {
                     "application/json": components["schemas"]["InventoryStockAudit"];
                 };
             };
-            /** @description The audit is not open, or nothing was counted. */
+            /** @description The audit is not open, nothing was counted, or there are differences and nobody else who can approve them. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -52936,7 +52927,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderPlace"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseOrderPlace"];
+                "multipart/form-data": components["schemas"]["PurchaseOrderPlace"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -52946,7 +52943,7 @@ export interface operations {
                     "application/json": components["schemas"]["PurchaseOrder"];
                 };
             };
-            /** @description Not approved, or the supplier is no longer active. */
+            /** @description Not approved, a date in the future, or the supplier is no longer active. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -53999,6 +53996,13 @@ export interface operations {
         responses: {
             /** @description No response body */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description conflict: its owner can still use the schedule. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -57758,7 +57762,7 @@ export interface operations {
                     "application/json": components["schemas"]["StockAdjustment"];
                 };
             };
-            /** @description No such item, a change of zero, or a write-off that adds stock. */
+            /** @description No such item, a change of zero, a write-off that adds stock, or nobody else who can approve it. */
             422: {
                 headers: {
                     [name: string]: unknown;

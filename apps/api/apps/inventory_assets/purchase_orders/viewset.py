@@ -29,6 +29,7 @@ from apps.inventory_assets.purchase_orders.serializers import (
     PurchaseOrderCloseSerializer,
     PurchaseOrderCreateSerializer,
     PurchaseOrderListSerializer,
+    PurchaseOrderPlaceSerializer,
     PurchaseOrderRejectSerializer,
     PurchaseOrderSerializer,
     PurchaseOrderUpdateSerializer,
@@ -249,15 +250,23 @@ class PurchaseOrderViewSet(
 
     @extend_schema(
         summary="Place an approved purchase order",
-        request=None,
+        request=PurchaseOrderPlaceSerializer,
         responses={
             200: PurchaseOrderSerializer,
-            422: OpenApiResponse(description="Not approved, or the supplier is no longer active."),
+            422: OpenApiResponse(
+                description=(
+                    "Not approved, a date in the future, or the supplier is no longer active."
+                )
+            ),
         },
     )
     def order(self, request: Request, pk: str | None = None) -> Response:
-        """`POST /purchase-orders/{id}:order` — sent to the supplier today."""
-        return self._act(approval.place_order, "Purchase order placed.")
+        """`POST /purchase-orders/{id}:order` — sent to the supplier, today unless dated."""
+        serializer = PurchaseOrderPlaceSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return self._act(
+            approval.place_order, "Purchase order placed.", **serializer.validated_data
+        )
 
     @extend_schema(
         summary="Receive goods on a purchase order",

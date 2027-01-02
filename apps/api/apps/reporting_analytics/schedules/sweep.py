@@ -146,8 +146,7 @@ def _start_run(
         return
     schedule.last_run_at = due
     schedule.last_run_status = run.status
-    if run.status == ScheduleRunStatus.FAILED:
-        notifications.notify_run_failed(run)
+    notifications.notify_if_unsent(run)
     now = timezone.now()
     deliveries = ReportDelivery.objects.bulk_create(
         [

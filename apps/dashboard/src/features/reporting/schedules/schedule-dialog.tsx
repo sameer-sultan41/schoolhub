@@ -56,6 +56,7 @@ export function ScheduleDialog({ action, schedule, onClose, onDeleted }: Schedul
           isDestructive
           action={() => Services.reportSchedules.deleteSchedule(schedule.id)}
           doneMessage={() => t("delete.done")}
+          conflictText={t("delete.conflict")}
           onDone={onDeleted}
           onClose={onClose}
         />
