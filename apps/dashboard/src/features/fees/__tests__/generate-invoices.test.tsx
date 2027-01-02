@@ -175,7 +175,7 @@ describe("generate invoices", () => {
     const LEFT_OFF =
       "2 students were already invoiced for this period without a transport fee they owe, and no later invoice run will add it.";
     const RERUN_DOES_NOT_HELP =
-      "Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month.";
+      'Running the invoices again does not bill students already invoiced for this period: they need Bill now under Student charges for that month. For many students at once, use "Bill a month now" on the transport billing reconciliation report.';
 
     const HREFS = {
       no_fee_head: "/transport/settings",

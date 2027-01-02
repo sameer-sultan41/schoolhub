@@ -11,7 +11,13 @@ from unittest import mock
 
 from django.utils import timezone
 
-from apps.fees_finance import documents, services, voucher_run_views, voucher_runs
+from apps.fees_finance import (
+    charge_sources,
+    documents,
+    services,
+    voucher_run_views,
+    voucher_runs,
+)
 from apps.fees_finance.models import (
     FeeInvoice,
     FeeVoucher,
@@ -23,12 +29,15 @@ from apps.fees_finance.models import (
 )
 from apps.fees_finance.tasks import print_voucher_run_task
 from apps.fees_finance.tests.base import FEATURE, FeesFinanceAPITestCase
+from apps.fees_finance.tests.charge_base import SEP, FakeRides, isolate_charge_sources
 from apps.fees_finance.tests.factories import (
     AcademicSessionFactory,
     CampusFactory,
     ClassFactory,
+    FeeHeadFactory,
     FeeInvoiceFactory,
     FeeVoucherFactory,
+    LedgerAccountFactory,
     SectionFactory,
     StudentEnrollmentFactory,
     StudentFactory,
@@ -78,6 +87,10 @@ class VoucherRunTestCase(FeesFinanceAPITestCase):
                     **fields,
                 },
             )
+
+    def charge_invoice(self, number: str, student: int = 0, **fields) -> FeeInvoice:
+        """As Bill now makes one: no fee structure, and its own number in its label."""
+        return self.invoice(student, invoice_no=number, period_label=f"Charges {number}", **fields)
 
     def voucher(self, invoice: FeeInvoice, **fields) -> FeeVoucher:
         with tenant_context(self.tenant.id):
@@ -327,10 +340,155 @@ class CoverageTests(VoucherRunTestCase):
         self.assertEqual(
             response.json()["data"],
             [
-                {"period_label": "Museum trip", "invoice_count": 1},
-                {"period_label": PERIOD, "invoice_count": 2},
+                {"period_label": "Museum trip", "charges_only": False, "invoice_count": 1},
+                {"period_label": PERIOD, "charges_only": False, "invoice_count": 2},
             ],
         )
+
+
+class ChargesOnlyTests(VoucherRunTestCase):
+    """The invoices Bill now made: one choice and one run, whatever their labels."""
+
+    def periods(self) -> list[dict]:
+        response = self.client.get(PERIODS_URL, {"academic_session_id": str(self.session.pk)})
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()["data"]
+
+    def ask_for_charges(self, **body):
+        """`ask` without its period."""
+        return self.client.post(
+            URL,
+            {
+                "academic_session_id": str(self.session.pk),
+                "charges_only": True,
+                "provider": VoucherProvider.BANK_BRANCH,
+                **body,
+            },
+            format="json",
+            HTTP_IDEMPOTENCY_KEY=str(uuid.uuid4()),
+        )
+
+    def run_charges(self, **body) -> BackgroundJob:
+        return self.job_of(run_on_commit(self, lambda: self.ask_for_charges(**body)))
+
+    def test_they_are_one_row_and_titles_that_look_alike_keep_their_own(self) -> None:
+        self.charge_invoice("INV-8001", 0, issue_date=datetime.date(2026, 9, 3))
+        self.charge_invoice("INV-8002", 1, issue_date=datetime.date(2026, 9, 2))
+        self.invoice(0, period_label="Charges for the trip", issue_date=datetime.date(2026, 9, 4))
+        # Another invoice's number: a title staff typed, not this invoice's own label.
+        self.invoice(1, period_label="Charges INV-8001", issue_date=datetime.date(2026, 9, 1))
+
+        self.assertEqual(
+            self.periods(),
+            [
+                {"period_label": "Charges for the trip", "charges_only": False, "invoice_count": 1},
+                {"period_label": None, "charges_only": True, "invoice_count": 2},
+                {"period_label": "Charges INV-8001", "charges_only": False, "invoice_count": 1},
+            ],
+        )
+
+    def test_there_is_no_row_without_one_to_collect(self) -> None:
+        self.invoice(0)
+        self.charge_invoice("INV-8001", 1, status=InvoiceStatus.PAID, paid_total=Decimal("1000.00"))
+
+        self.assertEqual([row["charges_only"] for row in self.periods()], [False])
+
+    def test_one_run_covers_each_of_them_and_nothing_else(self) -> None:
+        billed = [self.charge_invoice("INV-8001", 0), self.charge_invoice("INV-8002", 1)]
+        self.invoice(0)
+        self.invoice(1, period_label="Charges for the trip")
+
+        self.assertCounts(self.run_charges(), issued=2, reprinted=0, skipped=0)
+        self.assertEqual(self.invoices_with_vouchers(), {row.pk for row in billed})
+
+        self.assertCounts(self.run_charges(), issued=0, reprinted=2, skipped=0)
+
+    def test_an_invoice_bill_now_made_is_one_of_them(self) -> None:
+        """Through the service, so its label and the filter cannot part."""
+        with tenant_context(self.tenant.id):
+            head = FeeHeadFactory(
+                tenant=self.tenant, ledger_account=LedgerAccountFactory(tenant=self.tenant)
+            )
+            rides = FakeRides(fee_head_id=head.pk)
+            rides.add(self.student)
+            isolate_charge_sources(self)
+            charge_sources.register_charge_source(rides)
+            invoice = services.invoice_student_charges(
+                student_id=self.student.pk,
+                session_id=self.session.pk,
+                through=SEP,
+                actor_id=self.user.pk,
+            )
+
+        self.assertCounts(self.run_charges(), issued=1, reprinted=0, skipped=0)
+        self.assertEqual(self.invoices_with_vouchers(), {invoice.pk})
+
+    def test_a_class_narrows_them_and_a_leaver_is_covered_without_one(self) -> None:
+        with tenant_context(self.tenant.id):
+            other_class = ClassFactory(tenant=self.tenant, level=2)
+        in_class = self.charge_invoice(
+            "INV-8001", enrollment=self.enroll(school_class=other_class, section_name="B")
+        )
+        elsewhere = self.charge_invoice("INV-8002", 0)
+        leaver = self.charge_invoice("INV-8003", 1)
+        with tenant_context(self.tenant.id):
+            FeeInvoice.objects.filter(pk=leaver.pk).update(student_enrollment=None)
+
+        self.run_charges(class_id=str(other_class.pk))
+        self.assertEqual(self.invoices_with_vouchers(), {in_class.pk})
+
+        self.assertCounts(self.run_charges(), issued=2, reprinted=1, skipped=0)
+        self.assertEqual(self.invoices_with_vouchers(), {in_class.pk, elsewhere.pk, leaver.pk})
+        numbers = {row.fee_invoice_id: row.consumer_number for row in self.vouchers()}
+        in_print = sorted(numbers, key=lambda pk: self.printed[-1].index(numbers[pk]))
+        self.assertEqual(in_print[-1], leaver.pk)
+
+    def test_another_campus_is_neither_counted_nor_printed(self) -> None:
+        with tenant_context(self.tenant.id):
+            north = CampusFactory(tenant=self.tenant)
+        self.charge_invoice("INV-8001", 0)
+        theirs = self.charge_invoice("INV-8002", enrollment=self.enroll(campus=north))
+        self.sign_in(campus=north)
+
+        self.assertEqual([row["invoice_count"] for row in self.periods()], [1])
+        self.run_charges()
+        self.assertEqual(self.invoices_with_vouchers(), {theirs.pk})
+
+    def test_the_limit_applies(self) -> None:
+        self.charge_invoice("INV-8001", 0)
+        self.charge_invoice("INV-8002", 1)
+
+        with mock.patch.object(voucher_runs, "VOUCHER_RUN_MAX", 1):
+            response = self.ask_for_charges()
+
+        self.assertEqual(response.status_code, 422, response.content)
+        self.assertEqual(response.json()["error"]["meta"]["invoice_count"], 2)
+
+    def test_a_period_or_the_charges_and_not_both(self) -> None:
+        self.invoice(0)
+        self.charge_invoice("INV-8001", 1)
+
+        for name, response in (
+            ("both", self.ask_for_charges(period_label=PERIOD)),
+            ("neither", self.ask_for_charges(charges_only=False)),
+        ):
+            with self.subTest(name):
+                self.assertEqual(response.status_code, 400, response.content)
+                [detail] = response.json()["error"]["details"]
+                self.assertEqual(detail["field"], "period_label")
+        with tenant_context(self.tenant.id):
+            self.assertFalse(BackgroundJob.objects.exists())
+
+    def test_a_job_queued_before_the_choice_existed_still_runs(self) -> None:
+        invoice = self.invoice(0)
+        self.charge_invoice("INV-8001", 1)
+        job = self.job_of(self.ask())
+        with tenant_context(self.tenant.id):
+            del job.payload["charges_only"]
+            job.save(update_fields=["payload"])
+
+        self.assertCounts(self.work(job), issued=1, reprinted=0, skipped=0)
+        self.assertEqual(self.invoices_with_vouchers(), {invoice.pk})
 
 
 class OpenVoucherTests(VoucherRunTestCase):

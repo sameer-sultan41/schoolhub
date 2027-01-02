@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from django.conf import settings
 from django.db import IntegrityError, models, transaction
+from django.db.models.functions import Concat
 from django.urls import reverse
 from django.utils import timezone
 from psycopg.errors import UniqueViolation
@@ -1266,6 +1267,18 @@ def invoiced_months(
     return months
 
 
+CHARGES_LABEL_PREFIX = "Charges "
+
+
+def charge_only_invoices() -> models.Q:
+    """The invoices `invoice_student_charges` made, each labeled with its own number.
+
+    The whole label is compared: a one-off invoice's title (ADR-0072) can start the same way.
+    """
+    own_label = Concat(models.Value(CHARGES_LABEL_PREFIX), "invoice_no")
+    return models.Q(fee_structure__isnull=True, period_label=own_label)
+
+
 @transaction.atomic
 def invoice_student_charges(
     *,
@@ -1335,7 +1348,7 @@ def invoice_student_charges(
         session_id=session_id,
         structure=None,
         # The number keeps the label unique, so the duplicate guard allows a second one.
-        label=f"Charges {invoice_no}",
+        label=f"{CHARGES_LABEL_PREFIX}{invoice_no}",
         window=(window_start, window_end),
         issue_date=today,
         due_date=max(window_end, today),

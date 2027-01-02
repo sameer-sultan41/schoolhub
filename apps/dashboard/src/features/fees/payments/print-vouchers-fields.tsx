@@ -25,6 +25,7 @@ import {
   VOUCHER_PROVIDERS,
   VOUCHER_RUN_PERIODS_RESOURCE,
 } from "@/services/modules/vouchers/vouchers-constant";
+import { voucherRunOption } from "@/services/modules/vouchers/vouchers-helper";
 import type { IssueVoucherRunFormValues } from "@/services/modules/vouchers/vouchers.schema";
 import { BillSessionField } from "@/features/fees/shared/bill-session-field";
 import { VOUCHER_PROVIDER_LABEL_KEY } from "@/features/fees/shared/voucher-labels";
@@ -36,9 +37,9 @@ export interface PrintVouchersFieldsProps {
 }
 
 /**
- * The session, one of its periods still owed, and the provider; then, to print fewer at a time, a
- * class and a section. Classes and sections are not limited to active ones: a closed one's
- * students can still owe.
+ * The session, one of its periods still owed (or its Bill now invoices), and the provider; then,
+ * to print fewer at a time, a class and a section. Classes and sections are not limited to active
+ * ones: a closed one's students can still owe.
  */
 export function PrintVouchersFields({
   form,
@@ -84,8 +85,11 @@ export function PrintVouchersFields({
           periods.isPending && sessionId !== "" ? tCommon("loading") : tRun("choosePeriod")
         }
         options={(periods.data ?? []).map(({ period_label: label, invoice_count: count }) => ({
-          id: label,
-          name: tRun("periodOption", { label, count }),
+          id: voucherRunOption(label),
+          name:
+            label === null
+              ? tRun("chargesOption", { count })
+              : tRun("periodOption", { label, count }),
         }))}
         disabled={!periods.data}
         description={periods.data?.length === 0 ? tRun("noPeriods") : undefined}

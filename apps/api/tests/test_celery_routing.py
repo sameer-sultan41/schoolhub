@@ -64,6 +64,13 @@ class CeleryRoutingTests(SimpleTestCase):
         self.assertIn(task, app.tasks)
         self.assertEqual(routed_queue(task), "bulk")
 
+    def test_the_bulk_billing_of_riders_runs_on_the_bulk_lane(self) -> None:
+        app.loader.import_default_modules()
+        task = "apps.transport.tasks.bill_riders_task"
+
+        self.assertIn(task, app.tasks)
+        self.assertEqual(routed_queue(task), "bulk")
+
     def test_a_voucher_run_is_on_the_bulk_lane(self) -> None:
         app.loader.import_default_modules()
         task = "apps.fees_finance.tasks.print_voucher_run_task"

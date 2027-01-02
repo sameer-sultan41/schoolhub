@@ -12,6 +12,8 @@ import {
 } from "../maintenance/maintenance-helper";
 import { tripAt, tripsOf } from "../routes/routes-helper";
 import {
+  toBillRidersInput,
+  toBillRidersResult,
   toTransportReportParams,
   toTransportReportQuery,
 } from "../reports/transport-reports-helper";
@@ -172,6 +174,47 @@ describe("the transport reports service", () => {
       ["/transport-reports/fleet-register:export", { campus: "c1", format: "pdf" }],
       ["/transport-reports/exports/j2:download"],
     ]);
+  });
+
+  it("counts and bills a month's riders on one path, the billing under its key", async () => {
+    const service = await import("../reports/transport-reports-service");
+    const path = "/transport-reports/billing-reconciliation:bill-now";
+    const input = { month: "2026-09-01", campus: "c1" };
+    mockGet.mockResolvedValue({ data: { riders: 2, no_fee_structure: 1, no_price: 3 } });
+    mockPost.mockResolvedValue({ data: { job_id: "j3" } });
+
+    await expect(service.fetchRidersToBill(input)).resolves.toEqual({
+      riders: 2,
+      no_fee_structure: 1,
+      no_price: 3,
+    });
+    await expect(service.billRiders(input, "key-1")).resolves.toEqual({ jobId: "j3" });
+
+    expect(mockGet).toHaveBeenCalledWith(path, { query: input });
+    expect(mockPost).toHaveBeenCalledWith(path, input, { idempotencyKey: "key-1" });
+  });
+
+  it("asks for a month only once it is one", () => {
+    expect(toBillRidersInput("2026-09")).toEqual({ month: "2026-09-01" });
+    expect(toBillRidersInput("2026-09", "c1")).toEqual({ month: "2026-09-01", campus: "c1" });
+    expect(toBillRidersInput("")).toBeNull();
+    expect(toBillRidersInput("Sept")).toBeNull();
+  });
+
+  it("reads the billing job's result, and nothing from one it does not know", () => {
+    const refused = {
+      student_id: "s1",
+      student_name: "Ayesha Khan",
+      admission_number: "A-1",
+      session_id: "y1",
+      session_name: "2026-27",
+      reason: "No.",
+    };
+
+    expect(
+      toBillRidersResult({ billed: 3, nothing_owed: 1, refused: [refused, { student_id: "s2" }] }),
+    ).toEqual({ billed: 3, nothingOwed: 1, refused: [refused] });
+    expect(toBillRidersResult(null)).toEqual({ billed: 0, nothingOwed: 0, refused: [] });
   });
 });
 

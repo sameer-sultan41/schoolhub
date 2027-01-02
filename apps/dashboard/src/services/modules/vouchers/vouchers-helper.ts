@@ -3,6 +3,8 @@ import { copyMappedFields } from "@/lib/helpers";
 import { FILTER_ALL } from "@/lib/constants";
 import {
   VOUCHER_PROVIDERS,
+  VOUCHER_RUN_CHARGES_OPTION,
+  VOUCHER_RUN_PERIOD_PREFIX,
   VOUCHER_STATUS_VOIDABLE,
   VOUCHER_STATUSES,
   VOUCHERS_QUERY_FIELDS,
@@ -12,6 +14,7 @@ import type {
   IssueVoucherRunInput,
   VoucherProvider,
   VoucherRecord,
+  VoucherRunPeriod,
   VoucherRunResult,
   VoucherRunSkip,
   VoucherStatus,
@@ -43,12 +46,19 @@ export function buildIssueVoucherInput(values: IssueVoucherFormValues): IssueVou
   return { provider: values.provider, validityDays: days ? Number(days) : null };
 }
 
-/** `:issue-run`'s body: the class and section only when picked. */
+/** The period select's value for one of the periods listed; null for the charge-only invoices. */
+export function voucherRunOption(periodLabel: VoucherRunPeriod["period_label"]): string {
+  return periodLabel === null
+    ? VOUCHER_RUN_CHARGES_OPTION
+    : `${VOUCHER_RUN_PERIOD_PREFIX}${periodLabel}`;
+}
+
+/** `:issue-run`'s body: a period or the charges, and the class and section only when picked. */
 export function toIssueVoucherRunBody(input: IssueVoucherRunInput): Record<string, unknown> {
   return {
     ...toIssueVoucherBody(input),
     academic_session_id: input.academicSessionId,
-    period_label: input.periodLabel,
+    ...(input.periodLabel === null ? { charges_only: true } : { period_label: input.periodLabel }),
     ...(input.classId ? { class_id: input.classId } : {}),
     ...(input.sectionId ? { section_id: input.sectionId } : {}),
   };
@@ -58,7 +68,10 @@ export function buildIssueVoucherRunInput(values: IssueVoucherRunFormValues): Is
   return {
     ...buildIssueVoucherInput(values),
     academicSessionId: values.academic_session_id,
-    periodLabel: values.period_label,
+    periodLabel:
+      values.period_label === VOUCHER_RUN_CHARGES_OPTION
+        ? null
+        : values.period_label.slice(VOUCHER_RUN_PERIOD_PREFIX.length),
     classId: values.class_id || null,
     sectionId: values.section_id || null,
   };

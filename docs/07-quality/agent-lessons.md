@@ -1434,6 +1434,16 @@ element, an output that is mocked, an empty list. Then assert the exact value.
 - **Mistake.** The invoice run warned about riders with no fee head, but judged each month as if it had never been invoiced. Once the head was chosen, a repeated run skipped every student and warned about nobody, and no later run billed them (`transport/charges.py`, `billing_notes`).
 - **Check.** For every warning or refusal, write the test that does what the message says and then repeats the action. The result must be the problem solved or a message saying what is left, never silence.
 
+### L297. Send a notice after commit with `robust=True`
+
+- **Mistake.** Bill now queued the family's notice with a plain `transaction.on_commit(...)`. The callback runs as the caller's `with tenant_atomic(...)` ends, so with the queue down its error reached the bulk job, which reported an invoice that was already committed as "could not be billed" (`fees_finance/bill_now.py`).
+- **Check.** Pass `robust=True` where a failed notice must not fail the work, as `transport/notifications.py` does. Test it in a `TransactionTestCase` with `.delay` raising: under `TestCase` the callback never runs.
+
+### L298. A job does not know who was impersonating its user
+
+- **Mistake.** Bulk Bill now wrote each invoice's audit row from the worker, where no impersonation is bound, so `impersonated_by` was empty although the one-student action records the operator (`fees_finance/bill_now.py`, review of #358).
+- **Check.** A job that writes audit rows stores the operator's id in its payload at request time, from `get_current_impersonation()` and never from the body, and passes it to `record_system_audit(impersonated_by=...)`. Test it with an impersonation token on the request and nothing bound when the task runs.
+
 ### L300. Changing what a report accepts breaks what was saved before
 
 - **Mistake.** The plan to take the date off the aging report listed seven places that read a stored configuration and missed an eighth: copying a saved report sends the stored one through the same check as a request, so every copy of an old report would have been a 422 (found while building ADR-0075).

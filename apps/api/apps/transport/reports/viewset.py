@@ -5,14 +5,19 @@ CSV job under the same view key, so the file holds what the read would have show
 
 The file is module-gated: only its requester gets it, from
 `POST /transport-reports/exports/{job_id}:download` (ADR-0021).
+
+`/transport-reports/billing-reconciliation:bill-now` acts on that report: it bills one month's
+riders whom no later invoice run would.
 """
 
 from __future__ import annotations
 
+import datetime
 import uuid
 from typing import TYPE_CHECKING
 
 from django.http import Http404
+from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter,
@@ -20,19 +25,23 @@ from drf_spectacular.utils import (
     PolymorphicProxySerializer,
     extend_schema,
 )
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.school_organization.models import Campus
 from apps.transport.reports import builders
+from apps.transport.reports.bill_riders import assert_month_can_be_billed, riders_to_bill
 from apps.transport.reports.serializers import (
     REPORT_ROW_SERIALIZERS,
+    BillRidersSerializer,
+    RidersToBillSerializer,
     TransportReportExportSerializer,
     TransportReportQuerySerializer,
 )
-from apps.transport.scope import REPORT_EXPORT, REPORT_VIEW
-from apps.transport.tasks import export_transport_report_task
+from apps.transport.scope import INVOICE_CREATE, REPORT_EXPORT, REPORT_VIEW
+from apps.transport.tasks import bill_riders_task, export_transport_report_task
 from apps.transport.views import FEATURE, STAFF_PERMISSIONS
 from core.api.exceptions import Conflict
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
@@ -41,9 +50,11 @@ from core.exports.scope import SCOPE_PERMISSION, scope_permission_payload
 from core.files.models import File
 from core.files.serializers import AttachmentDownloadSerializer
 from core.files.services import get_download_url, servable_file
+from core.idempotency.services import replay_or_execute, require_idempotency_key
 from core.jobs.models import BackgroundJob, JobStatus
 from core.jobs.services import create_job, enqueue_job
-from core.rbac.permissions import route_permission
+from core.rbac.impersonation import get_current_impersonation
+from core.rbac.permissions import effective_permission_keys, route_permission
 
 if TYPE_CHECKING:
     from rest_framework.request import Request
@@ -51,6 +62,7 @@ if TYPE_CHECKING:
     from core.rbac.permissions import AnyOf
 
 JOB_TYPE = "transport.report-export"
+BILL_JOB_TYPE = "transport.bill-riders"
 
 KIND_PARAMETER = OpenApiParameter(
     "kind", OpenApiTypes.STR, OpenApiParameter.PATH, enum=list(builders.KINDS)
@@ -204,3 +216,78 @@ class TransportReportDownloadView(TenantScopedViewSetMixin, APIView):
         # The link is a bearer credential.
         response["Cache-Control"] = "no-store"
         return response
+
+
+class BillRidersView(TenantScopedViewSetMixin, APIView):
+    """Bill now for every rider of one month the reconciliation marks, in the caller's scope."""
+
+    permission_classes = STAFF_PERMISSIONS
+    parser_classes = [JSONParser]
+    required_feature = FEATURE
+    required_permission = INVOICE_CREATE
+
+    def _asked(self, request: Request, data: object) -> tuple[datetime.date, uuid.UUID | None]:
+        """The month and the campus. The riders come from the report, so its key is needed too."""
+        if REPORT_VIEW not in effective_permission_keys(request.user):
+            raise PermissionDenied()
+        serializer = BillRidersSerializer(data=data)
+        serializer.is_valid(raise_exception=True)
+        campus_id = serializer.validated_data.get("campus")
+        if campus_id is not None:
+            get_object_or_404(Campus.objects, pk=campus_id)
+        return serializer.validated_data["month"], campus_id
+
+    @extend_schema(
+        summary="Count the riders Bill now would bill for a month",
+        parameters=[BillRidersSerializer],
+        responses={200: RidersToBillSerializer},
+    )
+    def get(self, request: Request) -> Response:
+        month, campus_id = self._asked(request, request.query_params)
+        found = riders_to_bill(request.user, month=month, campus_id=campus_id)
+        return ActionResponse.ok(
+            RidersToBillSerializer(
+                {
+                    "riders": found.students,
+                    "no_fee_structure": found.no_fee_structure,
+                    "no_price": found.no_price,
+                }
+            ).data
+        )
+
+    @extend_schema(
+        summary="Bill a month's riders now",
+        request=BillRidersSerializer,
+        responses={202: JOB_RESPONSE},
+    )
+    def post(self, request: Request) -> Response:
+        """⚿ The job's result counts who was billed and who owed nothing, and names the refused."""
+        key = require_idempotency_key(request)
+        month, campus_id = self._asked(request, request.data)
+
+        def execute() -> Response:
+            assert_month_can_be_billed(month)
+            asked = {
+                "month": month.isoformat(),
+                "campus_id": str(campus_id) if campus_id else None,
+            }
+            # From the token, never the body: the worker has no impersonation bound (ADR-0037).
+            live = get_current_impersonation()
+            job = create_job(
+                tenant_id=request.tenant.pk,
+                job_type=BILL_JOB_TYPE,
+                payload={**asked, "impersonated_by": str(live.operator_id) if live else None},
+                actor_id=request.user.pk,
+                idempotency_key=key,
+            )
+            enqueue_job(job=job, task=bill_riders_task)
+            record_audit(request, "create", job, after={"job_type": job.job_type, **asked})
+            return ActionResponse.accepted(str(job.pk), message="Billing queued.")
+
+        return replay_or_execute(
+            tenant_id=request.tenant.pk,
+            key=key,
+            endpoint="transport-reports:bill-now",
+            request_data=request.data,
+            execute=execute,
+        )

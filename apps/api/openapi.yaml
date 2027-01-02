@@ -36688,6 +36688,55 @@ paths:
       responses:
         '202':
           description: A job resource; poll GET /jobs/{id}.
+  /api/v1/transport-reports/billing-reconciliation:bill-now:
+    get:
+      operationId: transport_reports_billing_reconciliation:bill_now_retrieve
+      description: Bill now for every rider of one month the reconciliation marks,
+        in the caller's scope.
+      summary: Count the riders Bill now would bill for a month
+      parameters:
+      - in: query
+        name: campus
+        schema:
+          type: string
+          format: uuid
+        description: The students' campus.
+      - in: query
+        name: month
+        schema:
+          type: string
+          format: date
+        description: Any day in the month to bill.
+        required: true
+      tags:
+      - transport-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RidersToBill'
+          description: ''
+    post:
+      operationId: transport_reports_billing_reconciliation:bill_now_create
+      description: ⚿ The job's result counts who was billed and who owed nothing,
+        and names the refused.
+      summary: Bill a month's riders now
+      tags:
+      - transport-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BillRiders'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
   /api/v1/transport-reports/exports/{job_id}:download:
     post:
       operationId: transport_reports_exports_:download_create
@@ -38033,7 +38082,7 @@ paths:
       description: |-
         `GET /voucher-run-periods`: each label, and how many invoices of it the caller can
         issue a voucher for.
-      summary: List the billing periods that still have invoices to collect
+      summary: 'List what a voucher run can print: periods, and the Bill now invoices'
       parameters:
       - in: query
         name: academic_session_id
@@ -38246,7 +38295,8 @@ paths:
       description: |-
         ⚿ `POST /vouchers:issue-run`: 202 + job. The job reads the invoices again with the
         requester's access at that time.
-      summary: Issue and print the bank vouchers of one billing period
+      summary: Issue and print the bank vouchers of one period or of the Bill now
+        invoices
       parameters:
       - in: header
         name: Idempotency-Key
@@ -41343,6 +41393,19 @@ components:
       description: |-
         * `session` - session
         * `fiscal` - fiscal
+    BillRiders:
+      type: object
+      properties:
+        month:
+          type: string
+          format: date
+          description: Any day in the month to bill.
+        campus:
+          type: string
+          format: uuid
+          description: The students' campus.
+      required:
+      - month
     BillingEventReceived:
       type: object
       properties:
@@ -49257,7 +49320,12 @@ components:
           format: uuid
         period_label:
           type: string
+          description: One billing period. Required unless `charges_only` is true.
           maxLength: 40
+        charges_only:
+          type: boolean
+          default: false
+          description: Every invoice Bill now made, instead of one period's.
         class_id:
           type: string
           format: uuid
@@ -49266,7 +49334,6 @@ components:
           format: uuid
       required:
       - academic_session_id
-      - period_label
       - provider
     IssuedCertificate:
       type: object
@@ -66343,6 +66410,23 @@ components:
       - revoked_by
       - revoked_on
       - serial_number
+    RidersToBill:
+      type: object
+      properties:
+        riders:
+          type: integer
+          description: Students the bulk action would bill.
+        no_fee_structure:
+          type: integer
+          description: 'Riders it leaves out: no active fee structure covers their
+            class and campus.'
+        no_price:
+          type: integer
+          description: 'Riders it leaves out: a ride of theirs has no price.'
+      required:
+      - no_fee_structure
+      - no_price
+      - riders
     Room:
       type: object
       description: '`rooms` — physical rooms, labs and halls (§5.4).'
@@ -73809,9 +73893,16 @@ components:
       properties:
         period_label:
           type: string
+          nullable: true
+          description: Null on the `charges_only` row, which has no one label.
+        charges_only:
+          type: boolean
+          description: 'The invoices Bill now made, in one row: ask for them with
+            `charges_only`.'
         invoice_count:
           type: integer
       required:
+      - charges_only
       - invoice_count
       - period_label
     VoucherStatusEnum:

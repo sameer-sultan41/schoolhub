@@ -17926,6 +17926,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transport-reports/billing-reconciliation:bill-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count the riders Bill now would bill for a month
+         * @description Bill now for every rider of one month the reconciliation marks, in the caller's scope.
+         */
+        get: operations["transport_reports_billing_reconciliation:bill_now_retrieve"];
+        put?: never;
+        /**
+         * Bill a month's riders now
+         * @description ⚿ The job's result counts who was billed and who owed nothing, and names the refused.
+         */
+        post: operations["transport_reports_billing_reconciliation:bill_now_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transport-reports/exports/{job_id}:download": {
         parameters: {
             query?: never;
@@ -18880,7 +18904,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the billing periods that still have invoices to collect
+         * List what a voucher run can print: periods, and the Bill now invoices
          * @description `GET /voucher-run-periods`: each label, and how many invoices of it the caller can
          *     issue a voucher for.
          */
@@ -19003,7 +19027,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Issue and print the bank vouchers of one billing period
+         * Issue and print the bank vouchers of one period or of the Bill now invoices
          * @description ⚿ `POST /vouchers:issue-run`: 202 + job. The job reads the invoices again with the
          *     requester's access at that time.
          */
@@ -20429,6 +20453,18 @@ export interface components {
          * @enum {string}
          */
         BasisEnum: "session" | "fiscal";
+        BillRiders: {
+            /**
+             * Format: date
+             * @description Any day in the month to bill.
+             */
+            month: string;
+            /**
+             * Format: uuid
+             * @description The students' campus.
+             */
+            campus?: string;
+        };
         BillingEventReceived: {
             received: boolean;
             outcome: components["schemas"]["BillingOutcomeEnum"];
@@ -24152,7 +24188,13 @@ export interface components {
             validity_days?: number;
             /** Format: uuid */
             academic_session_id: string;
-            period_label: string;
+            /** @description One billing period. Required unless `charges_only` is true. */
+            period_label?: string;
+            /**
+             * @description Every invoice Bill now made, instead of one period's.
+             * @default false
+             */
+            charges_only: boolean;
             /** Format: uuid */
             class_id?: string;
             /** Format: uuid */
@@ -31981,6 +32023,14 @@ export interface components {
             revoked_by: string | null;
             reason: string;
         };
+        RidersToBill: {
+            /** @description Students the bulk action would bill. */
+            riders: number;
+            /** @description Riders it leaves out: no active fee structure covers their class and campus. */
+            no_fee_structure: number;
+            /** @description Riders it leaves out: a ride of theirs has no price. */
+            no_price: number;
+        };
         /** @description `rooms` — physical rooms, labs and halls (§5.4). */
         Room: {
             /** Format: uuid */
@@ -35455,7 +35505,10 @@ export interface components {
          */
         VoucherProviderEnum: "bank_branch" | "easypaisa" | "jazzcash";
         VoucherRunPeriod: {
-            period_label: string;
+            /** @description Null on the `charges_only` row, which has no one label. */
+            period_label: string | null;
+            /** @description The invoices Bill now made, in one row: ask for them with `charges_only`. */
+            charges_only: boolean;
             invoice_count: number;
         };
         /**
@@ -61466,6 +61519,52 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": components["schemas"]["TransportReportExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "transport_reports_billing_reconciliation:bill_now_retrieve": {
+        parameters: {
+            query: {
+                /** @description The students' campus. */
+                campus?: string;
+                /** @description Any day in the month to bill. */
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RidersToBill"];
+                };
+            };
+        };
+    };
+    "transport_reports_billing_reconciliation:bill_now_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillRiders"];
             };
         };
         responses: {

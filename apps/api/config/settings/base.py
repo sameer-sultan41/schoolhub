@@ -842,6 +842,7 @@ CELERY_TASK_ROUTES = {
     "apps.transport.tasks.send_delay_notices": {"queue": "transactional"},
     "apps.transport.tasks.transport_daily_notices": {"queue": "bulk"},
     "apps.transport.tasks.export_transport_report_task": {"queue": "bulk"},
+    "apps.transport.tasks.bill_riders_task": {"queue": "bulk"},
 }
 # An unrouted task goes to a queue the workers consume. Celery's own default, "celery",
 # is consumed by nothing here, so an unrouted task would wait on it forever.
