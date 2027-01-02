@@ -142,4 +142,16 @@ describe("Publish schedule", () => {
       await within(dialog).findByText("This exam has no sittings scheduled yet."),
     ).toBeInTheDocument();
   });
+
+  it("shows the server's reason to someone without whole-school access", async () => {
+    const refusal =
+      "Publishing releases the schedule for every campus, so it needs whole-school access.";
+    publishSchedule.mockRejectedValue(apiError(403, "permission_denied", refusal));
+    const user = await renderTab();
+    await screen.findByText("No clashes found.");
+
+    const dialog = await openPublishDialog(user);
+
+    expect(await within(dialog).findByText(refusal)).toBeInTheDocument();
+  });
 });

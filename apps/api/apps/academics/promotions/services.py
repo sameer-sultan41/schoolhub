@@ -461,7 +461,12 @@ def revert_batch(*, batch_id: uuid.UUID, actor_id: uuid.UUID) -> int:
     other module that could reference them exists yet. That is a real limit, not
     a complete check. When attendance and examinations land, this predicate must
     grow to consult them.
+
+    An executed graduation is undone: the enrollment reopens and the student is current. A
+    closed source session refuses that (422), and so does a graduate who came back since (409).
     """
+    from apps.student_management.services import undo_graduations
+
     rows = list(batch_queryset(batch_id, for_update=True))
     if not rows:
         raise Http404("No such promotion batch.")
@@ -471,8 +476,15 @@ def revert_batch(*, batch_id: uuid.UUID, actor_id: uuid.UUID) -> int:
         raise Conflict("This batch is already reverted.")
 
     if PromotionStatus.EXECUTED in statuses:
+        graduated_at = {
+            row.student_id: row.executed_at or row.updated_at
+            for row in rows
+            if row.status == PromotionStatus.EXECUTED
+            and row.decision == PromotionDecision.GRADUATED
+        }
+        # A graduation creates no enrollment; `undo_graduations` looks for later ones.
         created = StudentEnrollment.objects.alive().filter(
-            student_id__in=[row.student_id for row in rows],
+            student_id__in=[row.student_id for row in rows if row.student_id not in graduated_at],
             academic_session_id=rows[0].to_academic_session_id,
         )
         if created.exists():
@@ -480,6 +492,13 @@ def revert_batch(*, batch_id: uuid.UUID, actor_id: uuid.UUID) -> int:
                 "This batch has already created next-session enrollments. Withdraw or "
                 "transfer those enrollments before reverting."
             )
+        undo_graduations(
+            graduated_at=graduated_at,
+            batch_id=batch_id,
+            academic_session=rows[0].from_academic_session,
+            actor_id=actor_id,
+            tenant_id=rows[0].tenant_id,
+        )
 
     # Reverting is reachable from four states, so the guard is the set actually
     # observed under the lock rather than one named status.
@@ -610,6 +629,7 @@ def _execute_one(*, row: StudentPromotion, tenant_id: uuid.UUID, actor_id: uuid.
         close_graduated_portal_accounts,
         enroll_student,
         lock_student,
+        record_graduation,
     )
     from core.tenancy.context import tenant_atomic
 
@@ -639,7 +659,8 @@ def _execute_one(*, row: StudentPromotion, tenant_id: uuid.UUID, actor_id: uuid.
             return
 
         # Student before enrollment, the order a withdrawal takes them in.
-        if lock_student(row.student_id) is None:
+        student = lock_student(row.student_id)
+        if student is None:
             raise DomainRuleViolation({"student_id": "This student's record no longer exists."})
         # The enrollment can end after the batch was approved (a withdrawal or transfer);
         # closing it would then match nothing, and the student would still be enrolled onward.
@@ -660,6 +681,7 @@ def _execute_one(*, row: StudentPromotion, tenant_id: uuid.UUID, actor_id: uuid.
 
         if row.decision == PromotionDecision.GRADUATED:
             _close_source_enrollment(row, EnrollmentStatus.GRADUATED, actor_id)
+            record_graduation(student=student, actor_id=actor_id)
             # A graduate's portal account, and a guardian's with no other enrolled child,
             # ends with the enrollment (ADR-0033).
             close_graduated_portal_accounts(student_id=row.student_id, actor_id=actor_id)

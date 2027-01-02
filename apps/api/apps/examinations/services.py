@@ -23,6 +23,7 @@ from django.db import connection, transaction
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from rest_framework.exceptions import PermissionDenied
 
 from apps.examinations import conflicts, grading, processing, reports
 from apps.examinations.features import FEATURE
@@ -1131,6 +1132,31 @@ def assert_marker_may_enter(
     raise DomainRuleViolation({"section_id": message})
 
 
+def assert_may_schedule_section(
+    *, user, exam_subject: ExamSubject, section: Section, permission: str | AnyOf
+) -> None:
+    """422 on `section_id` unless `permission`'s record scope reaches `section`.
+
+    The section decides, not the sitting: a caller reaches any sitting they invigilate,
+    so checking the row would let them name themselves the invigilator and pass.
+    """
+    reach = _section_reach(
+        user=user, exam_subject=exam_subject, permission=permission, homeroom=True
+    )
+    if not reach.covers(section):
+        raise DomainRuleViolation(
+            {"section_id": "This section is outside the sections you can schedule."}
+        )
+
+
+def assert_may_publish_schedule(*, user, permission: str | AnyOf) -> None:
+    """403 unless `permission` is held for the whole school: publishing releases every campus."""
+    if RecordScope.ALL not in scopes_for(user, permission):
+        raise PermissionDenied(
+            "Publishing releases the schedule for every campus, so it needs whole-school access."
+        )
+
+
 def enterable_section_ids(
     *,
     user,
@@ -1168,7 +1194,7 @@ def _class_enrollments(exam_subject: ExamSubject) -> QuerySet[Any]:
         academic_session_id=exam_subject.exam.academic_session_id,
         school_class_id=exam_subject.school_class_id,
         status=EnrollmentStatus.ACTIVE,
-        # A soft-deleted student can keep a live enrollment; nothing cascades it.
+        # A student deleted before deletion removed the enrollment can hold a live one.
         student__deleted_at__isnull=True,
     )
 

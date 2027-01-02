@@ -361,6 +361,21 @@ class SettlementTests(VoucherTestCase):
             locked_voucher_reads, "apply_settlement_rows must read the voucher FOR UPDATE"
         )
 
+    def test_the_matcher_locks_the_invoice_before_its_voucher(self) -> None:
+        """A counter payment and a voucher run lock the invoice first; two orders can deadlock."""
+        voucher = self._issue()
+
+        with tenant_context(self.tenant.id), CaptureQueriesContext(connection) as queries:
+            self._import([(voucher.consumer_number, "TRX-1", "1000.00", "2026-09-05")])
+
+        locked = [
+            table
+            for query in queries.captured_queries
+            for table in ("fee_invoices", "fee_vouchers")
+            if "FOR UPDATE" in query["sql"] and f'FROM "{table}"' in query["sql"]
+        ]
+        self.assertEqual(locked[:2], ["fee_invoices", "fee_vouchers"])
+
     def test_a_short_payment_becomes_an_exception_rather_than_posting(self) -> None:
         """A short or over payment is a decision — accept it, chase the
         difference, or re-issue — not an automatic posting."""

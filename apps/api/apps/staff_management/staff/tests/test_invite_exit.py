@@ -18,6 +18,8 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from apps.school_organization.tests.factories import (
     CampusFactory,
     ClassFactory,
+    DepartmentFactory,
+    HouseFactory,
     SectionFactory,
     UserFactory,
     authenticate,
@@ -994,3 +996,42 @@ class StaffDeleteEndsAccessTests(StaffManagementAPITestCase):
             staff.refresh_from_db()
         self.assertIsNone(staff.user_id)
         self.assertIsNotNone(staff.deleted_at)
+
+
+class StaffDeleteRefusalTests(StaffManagementAPITestCase):
+    """`DELETE /staff/{id}` leaves no section, department or colleague pointing at nobody."""
+
+    def test_delete_is_refused_while_other_records_name_them(self) -> None:
+        self.allow("staff.staff.delete", "staff.staff.view")
+        duties: dict[str, Callable[[Staff], object]] = {
+            "class teacher": lambda staff: SectionFactory(
+                tenant=self.tenant,
+                school_class=ClassFactory(tenant=self.tenant),
+                campus=self.campus,
+                class_teacher_staff_id=staff.pk,
+            ),
+            "report to": lambda staff: StaffFactory(
+                tenant=self.tenant, campus=self.campus, reports_to=staff
+            ),
+            "head of a campus or department": lambda staff: DepartmentFactory(
+                tenant=self.tenant, head_staff_id=staff.pk
+            ),
+            "house master": lambda staff: HouseFactory(
+                tenant=self.tenant, house_master_staff_id=staff.pk
+            ),
+        }
+        for duty, give in duties.items():
+            with self.subTest(duty=duty):
+                with tenant_context(self.tenant.id):
+                    staff = StaffFactory(tenant=self.tenant, campus=self.campus)
+                    give(staff)
+
+                response = self.client.delete(f"/api/v1/staff/{staff.pk}")
+
+                self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.content)
+                message = response.json()["error"]["message"]
+                self.assertIn("Cannot delete this staff member.", message)
+                self.assertIn(duty, message)
+                with tenant_context(self.tenant.id):
+                    staff.refresh_from_db()
+                self.assertIsNone(staff.deleted_at)

@@ -43,6 +43,7 @@ from apps.attendance.tests.factories import (
     holiday,
 )
 from apps.school_organization.models import SessionStatus
+from apps.school_organization.tests.factories import grant_default_role
 from apps.student_management.models import EnrollmentStatus
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
@@ -195,6 +196,36 @@ class CampusScopeMarkingTests(RegisterTestCase):
                     user=self.marker, section=self.far_section, on_date=MARKING_DATE, period=None
                 )
             )
+
+
+class SchoolAdminMarkingTests(RegisterTestCase):
+    """The default `school_admin` role takes a register when the teacher is away (§4)."""
+
+    def sign_in_admin(self, **scope) -> None:
+        admin = UserFactory(tenant=self.tenant)
+        grant_default_role(admin, "school_admin", **scope)
+        authenticate(self.client, admin)
+
+    def test_a_school_admin_reads_and_marks_any_register(self) -> None:
+        self.sign_in_admin()
+
+        self.assertEqual(self.client.get(self.register_url()).status_code, status.HTTP_200_OK)
+        response = self.client.post(BULK_MARK, self.bulk_payload(), format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertEqual(response.json()["meta"]["marked"], len(self.students))
+
+    def test_a_one_campus_admin_marks_only_that_campus(self) -> None:
+        far_section, far_student = self.second_campus_section()
+        self.sign_in_admin(scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
+
+        own = self.client.post(BULK_MARK, self.bulk_payload(), format="json")
+        other = self.client.post(
+            BULK_MARK, self.bulk_payload(far_section, [far_student]), format="json"
+        )
+
+        self.assertEqual(own.status_code, status.HTTP_200_OK, own.json())
+        self.assertEqual(other.status_code, status.HTTP_404_NOT_FOUND)
 
 
 class MixedScopeMarkingTests(RegisterTestCase):

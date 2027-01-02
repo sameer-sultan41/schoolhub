@@ -1,6 +1,7 @@
 import type * as ApiClientModule from "@schoolhub/api-client";
 import type { ApiClientConfig } from "@schoolhub/api-client";
 
+import type { AcademicSessionSummary } from "@/services";
 import {
   assignmentRecord,
   ROUTE_ID,
@@ -14,11 +15,13 @@ import {
   buildAssignInput,
   canChangeRoute,
   canSetLastDay,
+  defaultCopyRiders,
   defaultLastDay,
   monthlyFee,
   rideState,
   rideToFormValues,
   seatsLeft,
+  sessionsAfter,
   toAssignmentFilters,
 } from "../assignments/assignments-helper";
 import { createRideFormSchema } from "../assignments/assignments.schema";
@@ -43,6 +46,17 @@ jest.mock("@schoolhub/api-client", () => {
 });
 
 const TODAY = "2026-12-25";
+const session = (id: string, end_date: string, status: AcademicSessionSummary["status"]) => ({
+  id,
+  name: id,
+  status,
+  is_current: status === "active",
+  end_date,
+});
+const LAST = session("last", "2026-03-31", "closed");
+const CURRENT = session("current", "2027-03-31", "active");
+const NEXT = session("next", "2028-03-31", "planned");
+const AFTER_NEXT = session("after-next", "2029-03-31", "planned");
 const NO_FILTERS = { status: "", route: "", session: "" };
 
 describe("the ride services", () => {
@@ -265,5 +279,50 @@ describe("the ride form", () => {
     const filled = { ...values, route_id: "r", pickup_stop_id: "s", academic_session_id: "a" };
     const isValid = (student_ids: string[]) => schema.safeParse({ ...filled, student_ids }).success;
     expect([isValid(crowd.slice(1)), isValid(crowd)]).toEqual([true, false]);
+  });
+});
+
+describe("copying riders to the next session", () => {
+  it("checks and copies at the same address", async () => {
+    const service = await import("../assignments/assignments-service");
+    const query = {
+      route_id: ROUTE_ID,
+      source_session_id: LAST.id,
+      academic_session_id: CURRENT.id,
+      start_date: TODAY,
+    };
+    mockGet.mockResolvedValue({ data: { riders: [] } });
+    mockPost.mockResolvedValue({ data: { results: ["one"] } });
+
+    await expect(service.fetchCopyRidersPreview(query)).resolves.toEqual({ riders: [] });
+    await expect(service.copyRiders({ ...query, student_ids: [STUDENT_ID] })).resolves.toEqual([
+      "one",
+    ]);
+
+    const path = "/student-transport-assignments:copy-riders";
+    expect(mockGet).toHaveBeenLastCalledWith(path, { query });
+    expect(mockPost).toHaveBeenLastCalledWith(path, { ...query, student_ids: [STUDENT_ID] });
+  });
+
+  it("offers the open sessions after the chosen one, soonest first", () => {
+    const sessions = [AFTER_NEXT, LAST, NEXT, CURRENT];
+
+    expect(sessionsAfter(sessions, CURRENT.id)).toEqual([NEXT, AFTER_NEXT]);
+    expect(sessionsAfter(sessions, LAST.id)).toEqual([CURRENT, NEXT, AFTER_NEXT]);
+    expect(sessionsAfter([LAST, { ...CURRENT, status: "archived" }], LAST.id)).toEqual([]);
+    expect(sessionsAfter(sessions, "")).toEqual([]);
+  });
+
+  it.each([
+    ["from the current session to the next", [LAST, CURRENT, NEXT], CURRENT.id, NEXT.id],
+    ["from the last session to the current one", [LAST, CURRENT], LAST.id, CURRENT.id],
+    ["nowhere from the only session", [CURRENT], CURRENT.id, ""],
+    ["nothing without a current session", [LAST, NEXT], "", ""],
+  ])("starts with %s", (_case, sessions, source, target) => {
+    expect(defaultCopyRiders(sessions)).toEqual({
+      source_session_id: source,
+      academic_session_id: target,
+      start_date: "",
+    });
   });
 });

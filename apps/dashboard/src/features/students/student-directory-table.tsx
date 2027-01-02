@@ -48,6 +48,7 @@ import { StudentCreateStepper, type StepKey } from "./student-create-stepper";
 import { StudentDetailSheet } from "./student-detail-sheet";
 import { StudentIdCardsButton } from "./student-id-cards-button";
 import { WithdrawStudentDialog } from "./withdraw-student-dialog";
+import { DeleteStudentDialog } from "./delete-student-dialog";
 import { StudentDirectoryFilters } from "./student-directory-filters";
 import { useStudentColumns } from "./student-columns";
 
@@ -73,6 +74,7 @@ export function StudentDirectoryTable() {
     studentId: string;
     initialStepKey?: StepKey;
   } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
   const [withdrawDialog, setWithdrawDialog] = useState<{ ids: string[]; names: string[] } | null>(
     null,
   );
@@ -81,6 +83,7 @@ export function StudentDirectoryTable() {
   const { data: currentUser } = useCurrentUser();
   const canUpdate = hasPermission(currentUser, "students.student.update");
   const canWithdraw = hasPermission(currentUser, "students.student.withdraw");
+  const canDelete = hasPermission(currentUser, "students.student.delete");
   const canGenerateIdCards = hasPermission(currentUser, "students.id-card.generate");
 
   // Referentially stable across renders (empty deps) so `useStudentColumns`'s own
@@ -98,7 +101,18 @@ export function StudentDirectoryTable() {
     setWithdrawDialog({ ids: [id], names: [name] });
   }, []);
 
-  const columns = useStudentColumns(canUpdate, canWithdraw, handleEdit, handleWithdraw);
+  const handleDelete = useCallback((id: string, name: string) => {
+    setDeleteTarget({ id, name });
+  }, []);
+
+  const columns = useStudentColumns(
+    canUpdate,
+    canWithdraw,
+    canDelete,
+    handleEdit,
+    handleWithdraw,
+    handleDelete,
+  );
   const hideableIds = useMemo(() => hideableColumnIds(columns), [columns]);
 
   // Search, filters, sort, page, page size and hidden columns live in the URL, so a
@@ -365,10 +379,20 @@ export function StudentDirectoryTable() {
           studentNames={withdrawDialog.names}
         />
       )}
+      {deleteTarget && (
+        <DeleteStudentDialog
+          onOpenChange={(open) => {
+            if (!open) setDeleteTarget(null);
+          }}
+          studentId={deleteTarget.id}
+          name={deleteTarget.name}
+        />
+      )}
       <StudentDetailSheet
         row={detailRow}
         canUpdate={canUpdate}
         canWithdraw={canWithdraw}
+        canDelete={canDelete}
         onOpenChange={(open) => {
           if (!open) setDetailRow(null);
         }}
@@ -379,6 +403,10 @@ export function StudentDirectoryTable() {
         onWithdraw={(id, name) => {
           setDetailRow(null);
           setWithdrawDialog({ ids: [id], names: [name] });
+        }}
+        onDelete={(id, name) => {
+          setDetailRow(null);
+          setDeleteTarget({ id, name });
         }}
       />
     </>

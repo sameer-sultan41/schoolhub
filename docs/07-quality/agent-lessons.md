@@ -380,8 +380,8 @@
   calling a class the API never serves.
 - **Check.** Before editing a viewset, follow the route from `config/api_v1.py` through the
   app's `urls.py` to the class it registers, and edit that one. A test that drives the URL
-  (`self.client.post("/api/v1/...")`), not the class, would have failed. Unrouted copies are
-  listed in `deferred-work.md` until they are deleted or wired.
+  (`self.client.post("/api/v1/...")`), not the class, would have failed. The copies in
+  `student_management` have since been deleted.
 
 ### L41. A regenerated contract updates the fixtures that build its types, in the same commit
 
@@ -1424,10 +1424,25 @@ element, an output that is mocked, an empty list. Then assert the exact value.
 - **Mistake.** A test that a log holds no email address (#336) wrote the address in its SQL string. The code hid the error's text, but the logged traceback quotes the test's source line, so the test failed on its own literal.
 - **Check.** When a test asserts that a log lacks a value, pass that value in as a variable.
 
+### L295. Wait for a menu to finish opening before clicking inside it
+
+- **Mistake.** `openInGroup` clicked a sidebar link 60 ms after opening its group. Playwright scrolled the half-open group to reach the link, the group kept growing, and the link moved 36 px between mouse-down and mouse-up, so nothing opened (e2e-live run 52184095228). Four earlier runs passed by luck.
+- **Check.** When a page object opens an animated container and then clicks inside it, wait for the container's `getAnimations()` to finish first. To diagnose a click that did nothing, compare scroll positions in the trace's `input@` and `after@` snapshots.
+
 ### L296. Test a warning again after the user follows its advice
 
 - **Mistake.** The invoice run warned about riders with no fee head, but judged each month as if it had never been invoiced. Once the head was chosen, a repeated run skipped every student and warned about nobody, and no later run billed them (`transport/charges.py`, `billing_notes`).
 - **Check.** For every warning or refusal, write the test that does what the message says and then repeats the action. The result must be the problem solved or a message saying what is left, never silence.
+
+### L322. Every refusal of a sign-in must hash the same number of times
+
+- **Mistake.** `IdentifierBackend` hashed once for an unknown address but twice for a wrong password on a real account, because the "nobody matched" branch ran the dummy hash as well. The first lockout plan then skipped the hash for a locked account and hashed under the row lock (caught in plan review). Each difference shows in the response time which addresses exist.
+- **Check.** For any endpoint that must not reveal an account, list its refusals and count the slow calls (hash, email, provider) on each. Test the count per path, by patching the hasher's `encode`, as `HashCountTests` does. Hash before you lock a row, then read the row again under the lock. `User.check_password` also saves an upgraded hash, which locks the row: use `verify_password` and upgrade later.
+
+### L299. A test's dates must work on the 1st of the month
+
+- **Mistake.** A staff history test wrote attendance on the 1st, 2nd and 3rd of the current month, and the timeline stops at today. It passed from the 3rd of each month on, and turned `main` red on 1 January 2027 (fixed in #373).
+- **Check.** For a test that builds dates from today, ask what it does on the 1st, on the last day and in January. Where the code leaves out the future, use a month that has ended, or freeze the date.
 
 ### L326. A rule that starts refusing an input breaks the tests that used it
 

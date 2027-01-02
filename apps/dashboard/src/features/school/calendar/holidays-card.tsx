@@ -142,7 +142,6 @@ export function HolidaysCard({ holidays, canEdit }: HolidaysCardProps) {
       )}
       {target?.kind === "remove" && removing && (
         <RemoveRecordDialog
-          open
           onOpenChange={close}
           name={removing.name}
           description={t("calendar.holidays.removeDescription")}

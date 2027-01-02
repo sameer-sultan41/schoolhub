@@ -78,21 +78,22 @@ EXAM_VIEWERS = (
 # after it.
 SCALE_AUTHORS = ("school_admin", "principal")
 
-# §4 gives scheduling to `exam_staff` alone — it is the one operation in this
-# module that books rooms and people, and a wider grant is how two departments
-# double-book a hall.
-SCHEDULERS = ("exam_staff",)
+# Scheduling books rooms and people, so §4 keeps it to the exam officer and the school
+# admin, who runs exams in a school without one.
+SCHEDULERS = ("exam_staff", "school_admin")
+ADMIT_CARD_ISSUERS = ("exam_staff", "school_admin")
 # The portal side of §3's role table. A `student`/`guardian` reads their own
 # schedule and their own card; the *record scope*, not the key, is what narrows
 # them (see each model's `filter_owned_by_user`).
 PORTAL = PORTAL_ROLES
-# §4 gives marks entry to `teacher` and `exam_staff`. `teacher` is the load-
-# bearing half and is narrowed further by *record scope*, not by the key: the
+# §4 gives marks entry to `teacher`, `exam_staff` and `school_admin`. `teacher` is the
+# load-bearing one and is narrowed further by *record scope*, not by the key: the
 # `assigned` scope resolves through `academics.TeacherSubjectAllocation`, so a
 # teacher reaches only the class-subjects they currently teach. Granting the key
 # more widely and relying on the scope would be the same mistake as granting a
 # portal role a staff key.
-MARKS_ENTRANTS = ("teacher", "exam_staff")
+MARKS_ENTRANTS = ("teacher", "exam_staff", "school_admin")
+MARKS_IMPORTERS = ("exam_staff", "school_admin")
 # Locking closes a window and stamps every row, which is a school-policy act
 # rather than a teaching one — §4 gives it to `exam_staff` and `school_admin`.
 MARKS_LOCKERS = ("exam_staff", "school_admin")
@@ -179,7 +180,7 @@ registry.register(
 registry.register(
     "exams.admit-card.issue",
     "Generate, issue and revoke admit cards (§5.3).",
-    ("exam_staff",),
+    ADMIT_CARD_ISSUERS,
 )
 
 # Reading the marks grid and its progress. §4 had no view key, so reads fell back
@@ -203,7 +204,7 @@ registry.register(
 registry.register(
     "exams.marks.import",
     "Import a marks sheet (CSV or .xlsx) for one exam-subject.",
-    ("exam_staff",),
+    MARKS_IMPORTERS,
 )
 registry.register(
     "exams.marks.lock",

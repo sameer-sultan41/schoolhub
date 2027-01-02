@@ -38,6 +38,7 @@ interface Expense {
   status: string;
   created_by: string | null;
   approved_by: string | null;
+  payment_method: string | null;
   gross_amount: string;
 }
 
@@ -152,6 +153,30 @@ test.describe("spend (live API)", () => {
       query: { reference_type: "expense", reference_id: draft.id },
     });
     expect(after.data.every((entry) => entry.reversed_by_transaction_id !== null)).toBe(true);
+  });
+
+  test("an expense without a payment method is approved only with one", async () => {
+    const accountant = await accountantSession();
+    const approver = await accountantApproverSession();
+    const category = await newCategory(accountant);
+    const draft = (
+      await accountant.post<Expense>("/expenses", {
+        ...draftBody(category.id),
+        payment_method: null,
+      })
+    ).data;
+    await accountant.post<Expense>(`/expenses/${draft.id}:submit`);
+
+    for (const body of [{}, { payment_method: "online_gateway" }]) {
+      const refused = await refusal(approver.post(`/expenses/${draft.id}:approve`, body));
+      expect(refused.status).toBe(422);
+      expect(fieldsOf(refused)).toContain("payment_method");
+    }
+
+    const approved = (
+      await approver.post<Expense>(`/expenses/${draft.id}:approve`, { payment_method: "cash" })
+    ).data;
+    expect(approved).toMatchObject({ status: "approved", payment_method: "cash" });
   });
 
   test("a balanced journal posts once per Idempotency-Key, and an unbalanced one is a 422", async () => {

@@ -80,6 +80,11 @@ export async function updateStudent(id: string, input: UpdateStudentInput): Prom
   return data;
 }
 
+/** `DELETE /students/{id}`: a soft delete. A 409 names what the student still owes. */
+export async function deleteStudent(id: string): Promise<void> {
+  await apiClient.delete(endpoints.students.detail(id));
+}
+
 /** `idempotencyKey`: the caller generates one per student and waiver choice, and resends it on
  * retry. */
 export async function withdrawStudent(

@@ -26,7 +26,7 @@ Updated 2026-12-28. The findings below keep their original text and line numbers
 - **Blockers:** B1 to B7 are fixed.
 - **Major:** M1, M3 to M10, M13 to M16, M18 to M22 and M24 to M28 are fixed. **M2:** announcements now go by email; SMS, push and WhatsApp still have no provider. M9 covers withdrawal and deletion; a transfer out deliberately runs no check. **M29** still needs two-factor sign-in for school owners.
 - **Still open:** M11, M12, M17, M23 and M30.
-- **Not proven yet:** no live test runs the whole journey with accounts invited the real way (PR 25 in §10).
+- **Now proven:** a live test runs the whole journey with every account invited through its own email, from a new school to a parent reading results and fees (PR 25 in §10, `e2e/tests/live/pilot-school-journey.spec.ts`).
 
 ## 2. Findings
 
@@ -108,7 +108,7 @@ Updated 2026-12-28. The findings below keep their original text and line numbers
 | Parent views | Yes | Yes | API only (`parent-portal`) | Parents are invited in bulk after review (`/students/invitations`) and need an email; privacy (B1) |
 | Parent is notified | Partly | Yes, portal inbox | None through a real provider | Email (B6); no SMS (M2) |
 
-**No live test runs the whole journey.** Each spec uses seeded users with roles and scopes already set. That is why B1, B2 and B7 pass CI.
+**No live test runs the whole journey.** Each spec uses seeded users with roles and scopes already set. That is why B1, B2 and B7 pass CI. ✅ PR 25 adds that test.
 
 ## 4. Definition of done, by module
 
@@ -292,7 +292,7 @@ Payroll has no owner: line 42 says it ships with HR and leave, which merged with
 | 22 Suspended schools | M27 | #266 for the fees part | S |
 | 23 SMS or WhatsApp | M2 | Your answer; #267 | L |
 | 24 CDN cookies and referrer | M30 | The first AWS deployment | M |
-| 25 Whole-journey live test | All blockers | PRs 1 to 5 and 13 | M |
+| 25 Whole-journey live test ✅ | All blockers | PRs 1 to 5 and 13 | M |
 
 **Shortest path to a pilot:** PR 0, then 1 to 7, then 13, the fee-file part of 14, and 25. PR 13 is the one most exposed to delay, so merging the transport stack up to #267 early helps most. PR 25 is the proof: no seeded roles, only what a real school can do.
 

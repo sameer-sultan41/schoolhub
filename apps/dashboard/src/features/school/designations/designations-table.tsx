@@ -121,7 +121,6 @@ export function DesignationsTable() {
       )}
       {removeTarget && (
         <RemoveRecordDialog
-          open
           onOpenChange={(open) => {
             if (!open) setRemoveTarget(null);
           }}

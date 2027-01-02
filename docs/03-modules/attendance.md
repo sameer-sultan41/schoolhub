@@ -25,7 +25,7 @@ The module feeds parent notifications (absence alerts), the timetable module (su
 | `teacher` | Marks student attendance for assigned sections/periods; views own staff attendance |
 | `class_teacher` | Marks homeroom attendance, requests corrections, first-level approver for student leave |
 | `principal` / `vice_principal` | Approves corrections and student leave escalations; oversight dashboards |
-| `school_admin` | Configures leave types/policies, marks staff attendance, manages defaults |
+| `school_admin` | Configures leave types/policies, marks staff attendance, takes a student register when the teacher is away, manages defaults |
 | `hr_staff` | Records staff attendance, late arrivals, early departures; manages staff leave data (detail in hr-leave) |
 | `student` | Views own attendance; submits own leave requests (where tenant allows) |
 | `guardian` | Views children's attendance; submits leave requests on a child's behalf; receives absence alerts |

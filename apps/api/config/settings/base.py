@@ -322,6 +322,8 @@ THROTTLE_RATES: dict[str, str] = {
     "ai": "10/min",
     # Portal certificate requests, each of which can notify the whole school office.
     "certificate_request": "20/hour",
+    # Checks of a signed-in person's current password, per user: a stolen token must not guess it.
+    "password_check": "10/hour",
     # The public certificate check, per address: a person or an office checking a few papers.
     "certificate_verify": "30/min",
     # The public payment callback: per (school, callback token), and failed signatures per IP.
@@ -510,6 +512,7 @@ SPECTACULAR_SETTINGS = {
         "RouteStopWarningEnum": "apps.transport.route_stops.services.StopWarning",
         "TransportAssignmentStatusEnum": "apps.transport.models.AssignmentStatus",
         "TransportBulkOutcomeEnum": "apps.transport.assignments.services.BulkResult",
+        "TransportCopyCheckEnum": "apps.transport.assignments.session_copy.CopyCheck",
         "FamilyRideStateEnum": "apps.transport.services.FamilyRideState",
         "TransportRefusalEnum": "apps.transport.assignments.services.Refusal",
         "ExamStatusEnum": "apps.examinations.models.ExamStatus",
@@ -705,8 +708,8 @@ def redis_settings(host: str, port: int, token: str) -> dict:
 
 
 # Outbound email goes through core.notifications' EmailAdapter, a thin wrapper over
-# EMAIL_BACKEND: the console in dev, locmem in tests, and the provider's SMTP relay in
-# prod, whose settings `prod.py` requires.
+# EMAIL_BACKEND: the console in dev, Mailpit in compose, locmem in tests, and the provider's
+# SMTP relay in prod, whose settings `prod.py` requires.
 EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="no-reply@schoolhub.local")
 # Seconds. Django's default is no limit, so a silent mail server would hold a worker for good.
@@ -756,6 +759,7 @@ CELERY_TASK_ROUTES = {
     "apps.fees_finance.tasks.send_fee_reminders": {"queue": "bulk"},
     "apps.fees_finance.tasks.import_settlement_file_task": {"queue": "bulk"},
     "apps.fees_finance.tasks.render_receipt_task": {"queue": "bulk"},
+    "apps.fees_finance.tasks.print_voucher_run_task": {"queue": "bulk"},
     "apps.fees_finance.tasks.expire_fee_vouchers": {"queue": "bulk"},
     "apps.fees_finance.tasks.export_finance_report_task": {"queue": "bulk"},
     "apps.fees_finance.tasks.expire_pending_online_payments": {"queue": "bulk"},
@@ -1137,9 +1141,17 @@ MFA_CHALLENGE_MAX_ATTEMPTS = env.int("MFA_CHALLENGE_MAX_ATTEMPTS", default=5)
 # success resets the count.
 MFA_MAX_FAILED_ATTEMPTS = env.int("MFA_MAX_FAILED_ATTEMPTS", default=10)
 MFA_LOCKOUT_SECONDS = env.int("MFA_LOCKOUT_SECONDS", default=900)
-# Consecutive failures from which the factor stays locked until an operator runs
-# `create_platform_admin --unlock-mfa`. NIST SP 800-63B §5.2.2 allows at most 100.
+# Consecutive failures from which the factor stays locked until a reset or an unlock
+# (`create_platform_admin`, `reset_school_user_mfa`). NIST SP 800-63B §5.2.2 allows at most 100.
 MFA_PERMANENT_LOCKOUT_ATTEMPTS = env.int("MFA_PERMANENT_LOCKOUT_ATTEMPTS", default=100)
+
+# The password lockout (core/rbac/password_lockout.py, ADR-0084). This many wrong passwords in a row
+# lock the account; each further one doubles the lock, up to the maximum, which the sign-in page
+# names. After the last value without a failure the count starts again.
+PASSWORD_MAX_FAILED_ATTEMPTS = 10
+PASSWORD_LOCKOUT_SECONDS = 60
+PASSWORD_LOCKOUT_MAX_SECONDS = 900
+PASSWORD_FAILURE_RESET_SECONDS = 24 * 3600
 
 # Whether `seed_e2e_data` may run. It creates accounts with public credentials (a console
 # operator whose TOTP key is in the repo), so it is off unless a settings module (`dev.py`,

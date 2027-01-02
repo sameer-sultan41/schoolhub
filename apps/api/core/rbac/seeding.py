@@ -6,6 +6,7 @@ Not a management command itself (Django only discovers modules directly under a
 own or being discoverable twice.
 """
 
+from core.rbac import password_lockout
 from core.rbac.cache import evict_rbac_caches
 from core.rbac.models import (
     Permission,
@@ -188,6 +189,8 @@ def ensure_seed_user(
     if created:
         user.set_password(password)
         user.save(update_fields=["password"])
+    else:
+        password_lockout.clear(user)
 
     UserRole.objects.filter(user=user, role=role).exclude(scope=scope, scope_ref=None).delete()
     UserRole.objects.get_or_create(

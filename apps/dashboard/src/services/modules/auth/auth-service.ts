@@ -25,6 +25,7 @@ import type {
   LoginResponse,
   LoginResult,
   MfaConfirmResponse,
+  MfaDisableInput,
   MfaEnrollInput,
   MfaEnrollResponse,
   MfaFactor,
@@ -114,11 +115,16 @@ export async function verifyMfa(factor: MfaFactor): Promise<LoginResponse> {
   }
 }
 
-/** A new, not-yet-enabled TOTP secret for the signed-in platform user (a password-only session),
- * who gives their password again. */
+/** A new, not-yet-enabled TOTP secret for the signed-in user, who gives their password again. */
 export async function enrollMfa(values: MfaEnrollInput): Promise<MfaEnrollResponse> {
   const { data } = await apiClient.post<MfaEnrollResponse>(endpoints.auth.mfaEnroll, values);
   return data;
+}
+
+/** Turns the signed-in user's own second factor off (204), given their password and one factor. A
+ * wrong password is a 400 naming the field, a wrong code a 400 `invalid_mfa_code`. */
+export async function disableMfa(input: MfaDisableInput): Promise<void> {
+  await apiClient.post(endpoints.auth.mfaDisable, input);
 }
 
 /** A session that can't continue: drop the token and the proxy's marker, so a link to /login

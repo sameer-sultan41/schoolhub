@@ -41,7 +41,7 @@ from typing import cast
 
 from django.conf import settings
 from django.http import HttpResponse
-from drf_spectacular.utils import PolymorphicProxySerializer, extend_schema
+from drf_spectacular.utils import OpenApiResponse, PolymorphicProxySerializer, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -51,13 +51,15 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from core.api.exceptions import refusal_response
-from core.api.throttling import AuthEndpointThrottle
+from core.api.throttling import AuthEndpointThrottle, PasswordCheckThrottle
 from core.audit.services import record_security_event
 from core.rbac import mfa
 from core.rbac.impersonation import RefuseImpersonation, end_impersonation, is_impersonated
+from core.rbac.mfa_notices.services import MfaChange, notify_mfa_change
 from core.rbac.models import User
-from core.rbac.permissions import FIRST_FACTOR_AMR, OTP_AMR, IsPlatformUser
+from core.rbac.permissions import FIRST_FACTOR_AMR, OTP_AMR, IsStaffOrPlatformUser
 from core.rbac.serializers import (
+    IDENTITY_CHECK_FAILED,
     ChangePasswordSerializer,
     CurrentPasswordSerializer,
     LoginSerializer,
@@ -65,6 +67,7 @@ from core.rbac.serializers import (
     MfaChallengeResponseSerializer,
     MfaConfirmResponseSerializer,
     MfaConfirmSerializer,
+    MfaDisableSerializer,
     MfaEnrollResponseSerializer,
     MfaVerifySerializer,
     RefreshResponseSerializer,
@@ -74,7 +77,7 @@ from core.rbac.serializers import (
     UserSerializer,
     issue_token_pair,
 )
-from core.rbac.sessions import end_other_sessions, rotate_refresh_token
+from core.rbac.sessions import end_other_sessions, revoke_refresh_tokens, rotate_refresh_token
 
 REFRESH_COOKIE_NAME = "sh_refresh"
 # Matches the dashboard's own public proxy path (/api/auth/*, see its next.config.ts),
@@ -117,9 +120,13 @@ def _refused_password(request, serializer: CurrentPasswordSerializer) -> Respons
     except ValidationError as exc:
         if "current_password" not in serializer.errors:
             raise
-        record_security_event(request, "auth.password.check_failed")
-        return refusal_response(request, exc)
+        return _wrong_password(request, exc)
     return None
+
+
+def _wrong_password(request, exc: ValidationError) -> Response:
+    record_security_event(request, "auth.password.check_failed", tenant=request.user.tenant)
+    return refusal_response(request, exc)
 
 
 def _error_response(request, code: str, message: str, http_status: int) -> Response:
@@ -161,10 +168,19 @@ def _token_response(
 
 
 def _second_factor_response(
-    user: User, *, in_body: bool, extra: Mapping[str, object] | None = None
+    user: User,
+    *,
+    in_body: bool,
+    only_session: bool = False,
+    extra: Mapping[str, object] | None = None,
 ) -> Response:
-    """Tokens for a user who passed the password and a second factor."""
+    """Tokens for a user who passed the password and a second factor.
+
+    ``only_session`` ends every other session of theirs.
+    """
     refresh = issue_token_pair(user, amr=[FIRST_FACTOR_AMR, OTP_AMR])
+    if only_session:
+        revoke_refresh_tokens(user.pk, keep_jti=refresh["jti"])
     return _token_response(
         access=str(refresh.access_token),
         refresh=str(refresh),
@@ -252,7 +268,7 @@ class MfaVerifyView(APIView):
     ``mfa_challenge_invalid`` and the client signs in again) and against the account
     (``MFA_MAX_FAILED_ATTEMPTS`` consecutive failures lock it: 429 ``mfa_locked``, for twice as
     long each time; ``MFA_PERMANENT_LOCKOUT_ATTEMPTS`` failures lock it until an operator runs
-    ``create_platform_admin --unlock-mfa``).
+    ``create_platform_admin --unlock-mfa`` or ``reset_school_user_mfa --unlock``).
     """
 
     permission_classes = [AllowAny]
@@ -271,6 +287,7 @@ class MfaVerifyView(APIView):
             return refusal_response(request, exc)
 
         user = challenge.user
+        tenant = user.tenant
         method = "totp" if "code" in data else "recovery_code"
         try:
             if method == "totp":
@@ -278,10 +295,14 @@ class MfaVerifyView(APIView):
             else:
                 passed = mfa.use_recovery_code(user, data["recovery_code"])
         except mfa.MfaLockedOut as exc:
-            record_security_event(request, "auth.mfa.locked", user_id=str(user.pk), method=method)
+            record_security_event(
+                request, "auth.mfa.locked", tenant=tenant, user_id=str(user.pk), method=method
+            )
             return refusal_response(request, exc)
         if not passed:
-            record_security_event(request, "auth.mfa.failed", user_id=str(user.pk), method=method)
+            record_security_event(
+                request, "auth.mfa.failed", tenant=tenant, user_id=str(user.pk), method=method
+            )
             return refusal_response(request, mfa.InvalidMfaCode())
 
         mfa.close_challenge(challenge)
@@ -295,23 +316,28 @@ class MfaEnrollView(APIView):
     Asks for the current password (400 on ``current_password``): ``:confirm`` answers with a
     30-day session, which an access token alone must not be enough to get.
 
-    Platform users only in v1 (a tenant principal gets 404). Refused 409
-    ``mfa_already_enabled`` once MFA is on, so a password-only token can never replace an
-    enrolled factor (ruling A2); an operator who lost theirs is reset with
-    ``create_platform_admin --reset-mfa``. Refused 403 ``impersonation_forbidden`` under
-    impersonation (ADR-0037).
+    For a school's staff and platform users; a guardian or student gets 404 (ADR-0085). Refused
+    409 ``mfa_already_enabled`` once MFA is on, so a password-only token can never replace an
+    enrolled factor (ruling A2); whoever lost theirs is reset by a colleague
+    (``/staff/{id}:reset-mfa``) or, for an operator, with ``create_platform_admin --reset-mfa``.
+    Refused 403 ``impersonation_forbidden`` under impersonation (ADR-0037).
     """
 
-    permission_classes = [IsAuthenticated, RefuseImpersonation, IsPlatformUser]
-    throttle_classes = [AuthEndpointThrottle]
+    permission_classes = [IsAuthenticated, RefuseImpersonation, IsStaffOrPlatformUser]
+    throttle_classes = [AuthEndpointThrottle, PasswordCheckThrottle]
 
     @extend_schema(request=CurrentPasswordSerializer, responses={200: MfaEnrollResponseSerializer})
     def post(self, request):
         serializer = CurrentPasswordSerializer(data=request.data, context={"request": request})
         if refusal := _refused_password(request, serializer):
             return refusal
-        secret, otpauth_uri = mfa.begin_enrolment(request.user)
-        record_security_event(request, "auth.mfa.enrolment_started")
+        try:
+            secret, otpauth_uri = mfa.begin_enrolment(request.user)
+        except mfa.PasswordChanged:
+            return _wrong_password(
+                request, ValidationError({"current_password": [IDENTITY_CHECK_FAILED]})
+            )
+        record_security_event(request, "auth.mfa.enrolment_started", tenant=request.user.tenant)
         return Response({"data": {"secret": secret, "otpauth_uri": otpauth_uri}})
 
 
@@ -321,53 +347,104 @@ class MfaConfirmView(APIView):
     Returns ten single-use recovery codes, shown this once, and a fresh token pair whose
     ``amr`` carries ``"otp"``, so the console opens without signing in again. Its refresh token
     only ever goes in the cookie, so a page script can never read the 30-day token (ADR-0065).
+    Every other session ends, so one opened with a stolen password does not outlive this.
     """
 
-    permission_classes = [IsAuthenticated, RefuseImpersonation, IsPlatformUser]
+    permission_classes = [IsAuthenticated, RefuseImpersonation, IsStaffOrPlatformUser]
     throttle_classes = [AuthEndpointThrottle]
 
     @extend_schema(request=MfaConfirmSerializer, responses={200: MfaConfirmResponseSerializer})
     def post(self, request):
         serializer = MfaConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        tenant = request.user.tenant
 
         try:
             recovery_codes = mfa.confirm_enrolment(request.user, serializer.validated_data["code"])
         except mfa.MfaLockedOut as exc:
-            record_security_event(request, "auth.mfa.locked", method="totp")
+            record_security_event(request, "auth.mfa.locked", tenant=tenant, method="totp")
             return refusal_response(request, exc)
         if recovery_codes is None:
-            record_security_event(request, "auth.mfa.failed", method="totp")
+            record_security_event(request, "auth.mfa.failed", tenant=tenant, method="totp")
             return refusal_response(request, mfa.InvalidMfaCode())
 
-        record_security_event(request, "auth.mfa.enabled")
+        record_security_event(request, "auth.mfa.enabled", tenant=tenant)
+        notify_mfa_change(request.user, MfaChange.ENABLED)
         return _second_factor_response(
-            request.user, in_body=False, extra={"recovery_codes": recovery_codes}
+            request.user,
+            in_body=False,
+            only_session=True,
+            extra={"recovery_codes": recovery_codes},
         )
 
 
 class MfaDisableView(APIView):
-    """``POST /auth/mfa:disable``: refused for every platform user (SEC-06).
+    """``POST /auth/mfa:disable``: a school user turns their own second factor off.
 
-    The console requires a second factor, so a platform account never turns it off; an operator
-    who lost their authenticator and recovery codes is reset out of band with
-    ``create_platform_admin --reset-mfa``. Tenant principals get 404 until tenant MFA ships
-    (docs/deferred-work.md), which is when this route gains a path that succeeds.
+    Asks for the password and a code or recovery code, the password first: a stolen session must
+    not be able to use up the attempts and lock the owner out at sign-in. Open to any school user
+    whose factor is on, a login that is also a guardian's included, or it could never turn off
+    what it turned on. A platform user is refused 403 whatever the body (SEC-06): the console
+    requires a second factor, and ``create_platform_admin --reset-mfa`` resets it.
     """
 
-    permission_classes = [IsAuthenticated, RefuseImpersonation, IsPlatformUser]
-    throttle_classes = [AuthEndpointThrottle]
+    permission_classes = [IsAuthenticated, RefuseImpersonation]
+    throttle_classes = [AuthEndpointThrottle, PasswordCheckThrottle]
 
-    @extend_schema(request=None, responses={403: None})
-    def post(self, request):
-        record_security_event(request, "auth.mfa.disable_refused")
-        return refusal_response(
-            request,
-            PermissionDenied(
-                "A platform account cannot turn off two-factor authentication. "
-                "An operator resets it with create_platform_admin --reset-mfa."
+    @extend_schema(
+        request=MfaDisableSerializer,
+        responses={
+            204: None,
+            400: OpenApiResponse(
+                description="validation_error (a wrong password names current_password), or "
+                "invalid_mfa_code"
             ),
-        )
+            403: OpenApiResponse(
+                description="A platform account, or the caller is impersonating "
+                "(impersonation_forbidden)"
+            ),
+            409: OpenApiResponse(description="mfa_not_enabled"),
+            429: OpenApiResponse(
+                description="mfa_locked, with Retry-After unless only a reset or an unlock lifts "
+                "it, or too many requests"
+            ),
+        },
+    )
+    def post(self, request):
+        user = request.user
+        if user.is_platform:
+            record_security_event(request, "auth.mfa.disable_refused")
+            return refusal_response(
+                request,
+                PermissionDenied(
+                    "A platform account cannot turn off two-factor authentication. "
+                    "An operator resets it with create_platform_admin --reset-mfa."
+                ),
+            )
+        serializer = MfaDisableSerializer(data=request.data, context={"request": request})
+        if refusal := _refused_password(request, serializer):
+            return refusal
+
+        factor = {
+            name: value
+            for name, value in serializer.validated_data.items()
+            if name != "current_password"
+        }
+        method = "totp" if "code" in factor else "recovery_code"
+        try:
+            passed = mfa.disable(user, **factor)
+        except mfa.MfaNotEnabled as exc:
+            return refusal_response(request, exc)
+        except mfa.MfaLockedOut as exc:
+            record_security_event(request, "auth.mfa.locked", tenant=user.tenant, method=method)
+            return refusal_response(request, exc)
+        if not passed:
+            record_security_event(request, "auth.mfa.failed", tenant=user.tenant, method=method)
+            return refusal_response(request, mfa.InvalidMfaCode())
+
+        record_security_event(request, "auth.mfa.disabled", tenant=user.tenant, method=method)
+        notify_mfa_change(user, MfaChange.DISABLED)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class RefreshView(APIView):
@@ -455,7 +532,7 @@ class ChangePasswordView(APIView):
     """
 
     permission_classes = [IsAuthenticated, RefuseImpersonation]
-    throttle_classes = [AuthEndpointThrottle]
+    throttle_classes = [AuthEndpointThrottle, PasswordCheckThrottle]
 
     @extend_schema(
         request=ChangePasswordSerializer, responses={200: RefreshResponseSerializer, 204: None}

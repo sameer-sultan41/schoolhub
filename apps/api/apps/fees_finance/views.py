@@ -56,7 +56,7 @@ from rest_framework.response import Response
 from rest_framework.settings import api_settings
 from rest_framework.views import APIView
 
-from apps.fees_finance import documents, services, uploads
+from apps.fees_finance import documents, services, uploads, voucher_runs
 from apps.fees_finance.filters import (
     BudgetFilterSet,
     DiscountFilterSet,
@@ -111,6 +111,7 @@ from apps.fees_finance.report_serializers import (
     serialize_report_rows,
 )
 from apps.fees_finance.serializers import (
+    ApproveExpenseSerializer,
     BudgetSerializer,
     CancelInvoiceSerializer,
     CreateFeeInvoiceSerializer,
@@ -1118,7 +1119,9 @@ class PaymentViewSet(
         serializer.is_valid(raise_exception=True)
         payload = serializer.validated_data
 
-        invoice: FeeInvoice = get_object_or_404(FeeInvoice.objects, pk=payload["fee_invoice"])
+        invoice: FeeInvoice = get_object_or_404(
+            voucher_runs.collectable_invoices(request.user), pk=payload["fee_invoice"]
+        )
         key = request.headers.get("Idempotency-Key")
 
         def execute() -> Response:
@@ -1463,7 +1466,13 @@ class RefundViewSet(
         serializer = RequestRefundSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         payload = serializer.validated_data
-        payment: Payment = get_object_or_404(Payment.objects, pk=payload["payment"])
+        payments = scope_queryset(
+            Payment.objects.all(),
+            request.user,
+            permission="fees.payment.refund",
+            campus_field=self.scope_campus_field,
+        )
+        payment: Payment = get_object_or_404(payments, pk=payload["payment"])
         key = request.headers.get("Idempotency-Key")
 
         def execute() -> Response:
@@ -1590,7 +1599,9 @@ class FeeVoucherViewSet(
         """`POST /fee-invoices/{id}/vouchers` — print a slip for this invoice."""
         serializer = IssueVoucherSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        invoice: FeeInvoice = get_object_or_404(FeeInvoice.objects, pk=pk)
+        invoice: FeeInvoice = get_object_or_404(
+            voucher_runs.collectable_invoices(request.user), pk=pk
+        )
 
         voucher = services.issue_voucher(
             invoice=invoice,
@@ -1840,25 +1851,40 @@ class ExpenseViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         record_audit(request, "update", submitted, after={"status": submitted.status})
         return ActionResponse.ok(self.get_serializer(submitted).data, message="Expense submitted.")
 
-    @extend_schema(request=None, responses={200: ExpenseSerializer})
+    @extend_schema(request=ApproveExpenseSerializer, responses={200: ExpenseSerializer})
     def approve(self, request: Request, pk: str | None = None) -> Response:
         """`POST /expenses/{id}:approve` — and post it to the ledger.
+
+        `payment_method` is required when the expense has none, and cannot change one it has.
 
         The submitter cannot approve their own, checked in `services` for the
         reason refunds' equivalent is: the rule is the module's and has to hold
         through any door.
         """
-        approved = services.decide_expense(
-            expense=self.get_object(), approve=True, actor_id=request.user.pk
+        expense = self.get_object()
+        serializer = ApproveExpenseSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        decision = services.decide_expense(
+            expense=expense,
+            approve=True,
+            actor_id=request.user.pk,
+            payment_method=serializer.validated_data.get("payment_method"),
         )
-        record_audit(request, "approve", approved, after={"status": approved.status})
+        approved = decision.expense
+        record_audit(
+            request,
+            "approve",
+            approved,
+            before={"payment_method": decision.recorded_method},
+            after={"status": approved.status, "payment_method": approved.payment_method},
+        )
         return ActionResponse.ok(self.get_serializer(approved).data, message="Expense approved.")
 
     @extend_schema(request=None, responses={200: ExpenseSerializer})
     def reject(self, request: Request, pk: str | None = None) -> Response:
         rejected = services.decide_expense(
             expense=self.get_object(), approve=False, actor_id=request.user.pk
-        )
+        ).expense
         record_audit(request, "approve", rejected, after={"status": rejected.status})
         return ActionResponse.ok(self.get_serializer(rejected).data, message="Expense rejected.")
 

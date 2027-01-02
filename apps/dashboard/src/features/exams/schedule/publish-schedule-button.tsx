@@ -10,7 +10,7 @@ import { Send } from "lucide-react";
 import { ResponsiveAlertDialog } from "@/components/responsive-alert-dialog";
 import { useConfirmAction } from "@/hooks/use-confirm-action";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
-import { HTTP_STATUS_UNPROCESSABLE } from "@/lib/constants";
+import { HTTP_STATUS_FORBIDDEN, HTTP_STATUS_UNPROCESSABLE } from "@/lib/constants";
 import { keepServerMessage } from "@/lib/keep-server-message";
 import { ApiError, Services, type ExamRecord } from "@/services";
 import { EXAM_SCHEDULES_QUERY_MODULE } from "@/services/modules/exam-schedules/exam-schedules-constant";
@@ -56,6 +56,10 @@ function PublishScheduleDialog({
               queryClient.setQueryData(scheduleConflictsKey(exam.id), refused);
             }
             // Its sentence ("2 clashes must be resolved", "nothing to publish") is the reason.
+            throw keepServerMessage(publishError);
+          }
+          // Publishing needs whole-school access, which the button's key alone can't show.
+          if (publishError instanceof ApiError && publishError.status === HTTP_STATUS_FORBIDDEN) {
             throw keepServerMessage(publishError);
           }
           throw publishError;

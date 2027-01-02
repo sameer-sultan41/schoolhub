@@ -4,6 +4,7 @@ import type { ApiClientConfig } from "@schoolhub/api-client";
 const mockGet = jest.fn();
 const mockPost = jest.fn();
 const mockPatch = jest.fn();
+const mockDelete = jest.fn();
 
 jest.mock("@schoolhub/api-client", () => {
   const actual = jest.requireActual<typeof ApiClientModule>("@schoolhub/api-client");
@@ -14,7 +15,7 @@ jest.mock("@schoolhub/api-client", () => {
       post: mockPost,
       put: jest.fn(),
       patch: mockPatch,
-      delete: jest.fn(),
+      delete: mockDelete,
       refresh: jest.fn(),
     })),
   };
@@ -30,6 +31,16 @@ describe("StaffService", () => {
     mockGet.mockReset();
     mockPost.mockReset();
     mockPatch.mockReset();
+    mockDelete.mockReset();
+  });
+
+  it("deleteStaff deletes by staff id", async () => {
+    const { deleteStaff } = await import("../staff-service");
+    mockDelete.mockResolvedValue({ data: undefined });
+
+    await deleteStaff("st-1");
+
+    expect(mockDelete).toHaveBeenCalledWith("/staff/st-1");
   });
 
   describe("fetchStaffDirectory", () => {
@@ -568,6 +579,15 @@ describe("StaffService", () => {
         { idempotencyKey: "key-s" },
       );
     });
+  });
+
+  it("resetStaffMfa posts to the colon-action path", async () => {
+    const { resetStaffMfa } = await import("../staff-service");
+    mockPost.mockResolvedValue({ data: undefined });
+
+    await resetStaffMfa("st-1");
+
+    expect(mockPost).toHaveBeenCalledWith("/staff/st-1:reset-mfa");
   });
 
   it("triggerStaffExport names the export's own download route", async () => {

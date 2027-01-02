@@ -50,7 +50,7 @@ class MarksViewKeyTests(GridTestCase):
         )
 
     def test_a_view_only_reader_lists_marks_and_progress(self) -> None:
-        """What `principal` and `school_admin` hold: the view key, no entry key."""
+        """What `principal` holds: the view key, no entry key."""
         self.submit()
         for scope in (RecordScope.ALL, RecordScope.CAMPUS):
             with self.subTest(scope=scope):
