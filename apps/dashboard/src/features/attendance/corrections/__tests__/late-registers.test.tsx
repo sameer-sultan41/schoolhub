@@ -13,7 +13,11 @@ import {
   MARKED_SINCE_SENT,
   OTHER_LATE_REGISTER_ID,
 } from "@/services/modules/late-registers/__tests__/late-registers-fixtures";
-import { ON_LEAVE_REFUSED_MESSAGE } from "@/services/modules/student-attendance/__tests__/student-attendance-fixtures";
+import {
+  ON_LEAVE_REFUSED_MESSAGE,
+  onLeaveBulkMark,
+  STUDENT_ID,
+} from "@/services/modules/student-attendance/__tests__/student-attendance-fixtures";
 import { lastArg, mocked, pick, urlParam } from "@/test-fixtures/list-screen";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
 import { buildUser, renderWithClient, setUrl } from "@/test-utils";
@@ -163,19 +167,34 @@ describe("late registers", () => {
     expect(within(sheet).queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
   });
 
-  it("says to reject a register that no longer fits", async () => {
-    decide.mockRejectedValue(refusal(422, ON_LEAVE_REFUSED_MESSAGE));
+  it("names the students who stop an approval, and says to reject it", async () => {
+    decide.mockRejectedValue(onLeaveBulkMark([STUDENT_ID]));
+    const { user, queryClient } = await renderScreen();
+    await user.click(await screen.findByRole("button", { name: APPROVE }));
+    const dialog = await screen.findByRole("dialog", { name: "Approve late register" });
+    await waitFor(() => {
+      expect(queryClient.isFetching()).toBe(0);
+    });
+
+    await user.click(within(dialog).getByRole("button", { name: "Approve" }));
+
+    expect(
+      await within(dialog).findByText(
+        `${ON_LEAVE_REFUSED_MESSAGE} Students: Amna Raza. Reject this register so it can be sent again.`,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("does not say to send it again when the day itself is refused", async () => {
+    const closed = "Academic session '2026-27' is closed and cannot be modified.";
+    decide.mockRejectedValue(refusal(422, closed));
     const { user } = await renderScreen();
     await user.click(await screen.findByRole("button", { name: APPROVE }));
     const dialog = await screen.findByRole("dialog", { name: "Approve late register" });
 
     await user.click(within(dialog).getByRole("button", { name: "Approve" }));
 
-    expect(
-      await within(dialog).findByText(
-        `${ON_LEAVE_REFUSED_MESSAGE} Reject this register so it can be sent again.`,
-      ),
-    ).toBeInTheDocument();
+    expect(await within(dialog).findByText(closed)).toBeInTheDocument();
   });
 
   it("keeps the server's sentence on a conflict", async () => {

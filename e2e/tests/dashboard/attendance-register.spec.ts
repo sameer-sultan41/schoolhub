@@ -278,6 +278,7 @@ test.describe("the register, as a class teacher", () => {
     });
 
     // A locked day has no Submit: its marks go to an approver.
+    await expect(attendanceRegisterPage.sendForApproval).toBeVisible();
     await expect(attendanceRegisterPage.submit).toHaveCount(0);
     await attendanceRegisterPage.markAllPresent.click();
     await attendanceRegisterPage.status(bilal.name, "Absent").click();

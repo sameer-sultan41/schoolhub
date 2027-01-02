@@ -953,7 +953,9 @@ either this file or `project-status.md`.
   - **Nobody is told that a register is waiting, or was decided.** The approver finds it under Corrections
     and the sender on the register, as with corrections. Both want the same notice, so add them together.
   - **Two narrow races remain at the register, as before.** Leave approved, or a row imported, between the
-    checks and the write is not seen by the checks; the unique index then refuses the clashing row.
+    checks and the write is not seen by the checks. In a daily register the unique index then refuses the
+    clashing row. In period mode it does not, because leave writes a row with no period: the student ends up
+    both on leave and marked for that lesson.
 - **The attendance dashboard's PR B (the corrections and leave queues) left these out:**
   - **A leave request's `section_name` is the current session's section.** It is the
     student's active enrollment in the current session, not the session the leave dates

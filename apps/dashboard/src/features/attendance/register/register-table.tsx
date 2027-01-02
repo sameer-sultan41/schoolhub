@@ -129,7 +129,13 @@ function useUnmarkableText() {
   };
 }
 
-type Notice = { kind: "error" | "locked"; text: string };
+/** `reloaded`: a conflict. Its sentence depends on what the reload then shows. */
+type Notice = { kind: "error" | "reloaded"; message: string };
+
+/** A refused date: it was locked, opened or closed since the register loaded. */
+function namesDate(error: unknown): boolean {
+  return error instanceof ApiError && "attendance_date" in error.fieldErrors();
+}
 
 function RegisterBody({
   register,
@@ -176,30 +182,26 @@ function RegisterBody({
       });
     },
     onError: (error, { input }) => {
-      showRefusal(error, input, "register.lockedReloaded");
+      showRefusal(error, input);
     },
   });
 
   /** Shows a refused submission on the register: the rows it names, its sentence, a reload. */
-  function showRefusal(
-    error: unknown,
-    input: BulkMarkInput,
-    reloadedKey: "register.lockedReloaded" | "register.late.reloaded",
-  ) {
+  function showRefusal(error: unknown, input: BulkMarkInput) {
     // The rows the server refused, each with its own sentence; every other choice stays.
     const issues = rowIssuesFromError(error);
     const sent = input.entries.map((entry) => entry.studentId);
     form.setIssues(new Map([...entryIssuesFromError(error, sent), ...issues]));
     if (error instanceof ApiError && error.status === 409) {
       // Locked rows are named by no one: reload, and they come back read-only.
-      setNotice({ kind: "locked", text: t(reloadedKey, { message: error.message }) });
+      setNotice({ kind: "reloaded", message: error.message });
       void queryClient.invalidateQueries({ queryKey });
       return;
     }
-    setNotice({ kind: "error", text: errorText(error) });
+    setNotice({ kind: "error", message: errorText(error) });
     // A refused row is a roster that moved since it loaded (a student left the section, or
     // leave was approved): the reload drops or shows them, so the rest can be sent again.
-    if (issues.size > 0) void queryClient.invalidateQueries({ queryKey });
+    if (issues.size > 0 || namesDate(error)) void queryClient.invalidateQueries({ queryKey });
   }
 
   /** A refusal about the register closes the dialog and shows there; any other stays in it. */
@@ -208,9 +210,9 @@ function RegisterBody({
     const isConflict = error instanceof ApiError && error.status === 409;
     const namesRows =
       rowIssuesFromError(error).size > 0 || entryIssuesFromError(error, sent).size > 0;
-    if (!isConflict && !namesRows) return;
+    if (!isConflict && !namesRows && !namesDate(error)) return;
     setSending(null);
-    showRefusal(error, input, "register.late.reloaded");
+    showRefusal(error, input);
   }
 
   function handleSubmit() {
@@ -238,8 +240,12 @@ function RegisterBody({
       <div className="space-y-3 p-4">
         {heading && <h2 className="text-base font-semibold">{heading}</h2>}
         {notice && (
-          <Alert variant={notice.kind === "locked" ? "warning" : "destructive"}>
-            {notice.text}
+          <Alert variant={notice.kind === "reloaded" ? "warning" : "destructive"}>
+            {notice.kind === "error"
+              ? notice.message
+              : t(meta.isLocked ? "register.late.reloaded" : "register.lockedReloaded", {
+                  message: notice.message,
+                })}
           </Alert>
         )}
         {!meta.markable && (
@@ -321,6 +327,9 @@ function RegisterBody({
           lateRegisterId={withdrawing}
           onOpenChange={(open) => {
             if (!open) setWithdrawing(null);
+          }}
+          onWithdrawn={() => {
+            setNotice(null);
           }}
         />
       )}

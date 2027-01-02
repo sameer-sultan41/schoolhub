@@ -90,6 +90,7 @@ export function LateRegisterDialog({
       onSent();
     },
     onError: onRefused,
+    networkMode: "always",
     fallbackMessage: tCommon("submitFailed"),
   });
 

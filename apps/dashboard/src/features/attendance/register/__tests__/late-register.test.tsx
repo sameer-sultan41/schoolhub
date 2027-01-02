@@ -1,5 +1,6 @@
 import { ApiError } from "@schoolhub/api-client";
 import type { PermissionKey } from "@schoolhub/types";
+import { onlineManager } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { toast } from "sonner";
@@ -200,6 +201,82 @@ describe("a locked day's register", () => {
       await screen.findByText(/^Imran Siddiqui sent this register for approval on/),
     ).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("keeps the marks, and asks to send them, when the day locks while it is open", async () => {
+    const locked = "This day is locked. Send the register for approval.";
+    fetchRegister
+      .mockResolvedValueOnce(lockedRegister([registerEntry()], { is_locked: false }))
+      .mockResolvedValue(lockedRegister([registerEntry()]));
+    mocked(Services.studentAttendance.bulkMark).mockRejectedValue(refusal(409, locked));
+    const user = await renderRegister();
+
+    await user.click(screen.getByRole("button", { name: "Mark all present" }));
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    // The whole sentence: nothing here can be submitted again.
+    expect(
+      await screen.findByText(`${locked} The register has been reloaded.`),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send for approval" })).toBeEnabled();
+    expect(screen.getByRole("radio", { name: "Present" })).toBeChecked();
+  });
+
+  it("offers Submit again when the day was opened while the dialog was up", async () => {
+    const open = "This day is still open; submit the register instead.";
+    fetchRegister
+      .mockResolvedValueOnce(lockedRegister())
+      .mockResolvedValue(lockedRegister([registerEntry()], { is_locked: false }));
+    send.mockRejectedValue(
+      new ApiError({
+        code: "domain_rule_violation",
+        message: open,
+        status: 422,
+        url: "/late-registers",
+        details: [{ field: "attendance_date", issue: open }],
+      }),
+    );
+    const user = await renderRegister();
+
+    await sendWithReason(user, await openSendDialog(user), "Away");
+
+    expect(await screen.findByRole("button", { name: "Submit" })).toBeEnabled();
+    expect(screen.getByRole("alert")).toHaveTextContent(open);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("drops the conflict notice once the waiting request is withdrawn", async () => {
+    fetchRegister
+      .mockResolvedValueOnce(lockedRegister())
+      .mockResolvedValueOnce(lockedRegister(undefined, waitingFrom(buildUser([]).id)))
+      .mockResolvedValue(lockedRegister());
+    send.mockRejectedValue(refusal(409, ALREADY_WAITING));
+    cancel.mockResolvedValue(lateRegister({ status: "cancelled" }));
+    const user = await renderRegister();
+    await sendWithReason(user, await openSendDialog(user), "Away");
+
+    await user.click(await screen.findByRole("button", { name: "Withdraw request" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Withdraw this request?" });
+    await user.click(within(dialog).getByRole("button", { name: "Withdraw request" }));
+
+    await screen.findByRole("radiogroup", { name: "Status for Amna Raza" });
+    expect(screen.queryByText(new RegExp(ALREADY_WAITING))).not.toBeInTheDocument();
+  });
+
+  it("fails at once offline, instead of holding the dialog until the connection returns", async () => {
+    send.mockRejectedValue(refusal(0, "Network request failed"));
+    const user = await renderRegister();
+    const dialog = await openSendDialog(user);
+    onlineManager.setOnline(false);
+
+    try {
+      await sendWithReason(user, dialog, "Away");
+
+      expect(await within(dialog).findByRole("alert")).toBeInTheDocument();
+      expect(within(dialog).getByRole("button", { name: "Send register" })).toBeEnabled();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it("shows a refused student on the register, not in the dialog", async () => {

@@ -35,10 +35,8 @@ import { ATTENDANCE_MESSAGES } from "@/mocks/domains/attendance-register-store";
  *
  * **Two identities, deliberately.** The fixture is built by `liveApiClient` (the
  * seeded school admin, which holds the structure and enrolment keys), but every
- * `:bulk-mark` runs as the seeded class teacher — §4 grants
- * `attendance.student-attendance.mark` to `teacher`/`class_teacher` and to nobody
- * else, and widening the admin fixture to hold it would let this lane assert a
- * permission the module does not actually grant.
+ * `:bulk-mark` and late register is sent by the seeded class teacher, who marks registers day to
+ * day. An approval needs a second person, so the two stay apart.
  *
  * Endpoints covered: `GET /student-attendance`, `POST /student-attendance:bulk-mark`,
  * `GET /student-attendance/register` and `GET /student-attendance/my-registers`. The register
@@ -245,12 +243,12 @@ test.describe("attendance marking (live API)", () => {
     // The sender holds no approve key, and another tenant's admin cannot see the request.
     const own = await refusalOf(marker.post(`/late-registers/${sent.id}:approve`, {}));
     expect(own?.status).toBe(403);
-    for (const call of [
-      liveOtherTenantApiClient.get(`/late-registers/${sent.id}`),
+    const read = await refusalOf(liveOtherTenantApiClient.get(`/late-registers/${sent.id}`));
+    expect(read?.status).toBe(404);
+    const decided = await refusalOf(
       liveOtherTenantApiClient.post(`/late-registers/${sent.id}:approve`, {}),
-    ]) {
-      expect((await refusalOf(call))?.status).toBe(404);
-    }
+    );
+    expect(decided?.status).toBe(404);
 
     const approved = await liveApiClient.post(`/late-registers/${sent.id}:approve`, {});
     expect(approved.data).toMatchObject({ status: "approved" });

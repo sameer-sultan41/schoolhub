@@ -14,6 +14,7 @@ import { STUDENT_ATTENDANCE_QUERY_MODULE } from "@/services/modules/student-atte
 export interface WithdrawLateRegisterDialogProps {
   lateRegisterId: string;
   onOpenChange: (open: boolean) => void;
+  onWithdrawn: () => void;
 }
 
 /**
@@ -24,6 +25,7 @@ export interface WithdrawLateRegisterDialogProps {
 export function WithdrawLateRegisterDialog({
   lateRegisterId,
   onOpenChange,
+  onWithdrawn,
 }: WithdrawLateRegisterDialogProps) {
   const t = useTranslations("attendance.register.late");
   const tCommon = useTranslations("common");
@@ -39,11 +41,13 @@ export function WithdrawLateRegisterDialog({
     onSuccess: () => {
       reload();
       toast.success(t("withdrawn"));
+      onWithdrawn();
     },
     close: () => {
       onOpenChange(false);
     },
     onError: reload,
+    networkMode: "always",
     describeError: (failure) =>
       failure instanceof ApiError && failure.status === 409 ? failure.message : undefined,
     fallbackMessage: tCommon("submitFailed"),

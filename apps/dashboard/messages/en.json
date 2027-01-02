@@ -3833,6 +3833,7 @@
       },
       "decision": {
         "rejectInstead": "{message} Reject this register so it can be sent again.",
+        "rejectInsteadNamed": "{message} Students: {names}. Reject this register so it can be sent again.",
         "approve": {
           "title": "Approve late register",
           "description": "{name}, {date}. The marks are saved as soon as you approve. Parents are not alerted.",
@@ -7964,10 +7965,7 @@
         "title": "Stock movements",
         "loadError": "The stock movements could not be loaded.",
         "empty": "No stock has moved yet.",
-        "source": {
-          "delivery": "Delivery",
-          "request": "Stock request"
-        },
+        "source": { "delivery": "Delivery", "request": "Stock request" },
         "movedAt": "Date",
         "type": "Type",
         "quantity": "Quantity",

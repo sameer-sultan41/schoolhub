@@ -92,6 +92,14 @@ class LateRegisterRaceTests(RaceMixin, TransactionTestCase):
         self.assertIsInstance(outcome, Conflict)
         self.assertEqual(self.stored(), ([CorrectionStatus.PENDING], 0))
 
+    def test_two_approvals_save_the_marks_once(self) -> None:
+        late_register = self.waiting()
+
+        outcome = self.race(self.approve(late_register), self.approve(late_register))
+
+        self.assertIsInstance(outcome, Conflict)
+        self.assertEqual(self.stored(), ([CorrectionStatus.APPROVED], 1))
+
     def test_an_approval_waits_for_a_withdrawal_and_saves_nothing(self) -> None:
         late_register = self.waiting()
 

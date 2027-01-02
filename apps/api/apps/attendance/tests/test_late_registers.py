@@ -332,7 +332,8 @@ class DecidingTests(LateRegisterTestCase):
         approved = self.act(pk, "approve")
         rejected = self.act(pk, "reject")
 
-        self.assertGreaterEqual(approved.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(approved.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertIn("cannot be modified", approved.json()["error"]["message"])
         self.assertEqual(rejected.status_code, status.HTTP_200_OK, rejected.json())
         self.assertEqual(self.saved(), {})
 

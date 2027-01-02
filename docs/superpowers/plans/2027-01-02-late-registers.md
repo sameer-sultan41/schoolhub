@@ -131,4 +131,5 @@ Text in `en.json` and `ur.json`; theme tokens only; OpenAPI and client in the sa
 - **Reviewer:** plan-reviewer agent, 2027-01-02
 - **Verdict:** REVISE. Right approach; four High findings to fix first: the school admin cannot send without #371, the live class-teacher seed lacks the request key, the read scope shows class registers to HR, and a pending request can block a register for good.
 - **Findings addressed:** all 19. `MARKERS` is carried here (decision 3); the seed is changed (Task 3); reads follow the approve key (13); the sender can withdraw (12); the check order, storage format, savepoints, constraint fields, 404s, idempotency, the moved marker check and the false texts are written out above.
+- **After the code review:** the attendance endpoints and their types moved to `services/endpoints-attendance.ts` and `services/types-attendance.ts` (`endpoints.ts` had passed 400 lines), and the cross-tenant cases are in `test_late_registers.py`.
 - **Unresolved:** none. Withdrawal is an addition to the approved design and is reported to the user with the PR. A widened lock window does not change a waiting request (7).

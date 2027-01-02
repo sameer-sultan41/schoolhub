@@ -286,11 +286,8 @@ E2E_SCHOOL_ADMIN_PERMISSIONS = [
     # `school_admin`, and no more. It is in STUDENT_ATTENDANCE_VIEWERS, LEADERSHIP
     # (correction.approve) and REPORT_READERS.
     #
-    # Deliberately NOT `attendance.student-attendance.mark`: §4 grants marking to
-    # `teacher`/`class_teacher` only, and granting it here would let the live lane
-    # assert a permission the module does not actually give this role. The live
-    # marking spec runs as this identity and *does* need it — which is why it is
-    # granted below on the teacher identity instead, not widened here.
+    # Without `attendance.student-attendance.mark`, which §4 also gives this role: no journey
+    # marks as the school admin, and the marking spec signs in as the class teacher below.
     #
     # Deliberately NOT `attendance.leave-request.create` or `.approve` either: §4 grants
     # `create` to `student`/`guardian` only (own scope), and the requester must be the
@@ -386,11 +383,8 @@ E2E_PRINCIPAL_PERMISSIONS = [
     # certificates spec approves as this identity.
     "certificates.certificate.approve",
 ]
-# A `class_teacher` identity, and it exists for one reason: **§4 grants
-# `attendance.student-attendance.mark` to `teacher`/`class_teacher` and to nobody
-# else.** The school-admin fixture above deliberately does not hold it, so the
-# live marking lane needs a real identity that does rather than a widened admin
-# that would let the spec assert a permission the module does not actually grant.
+# A `class_teacher` identity: the person who marks registers day to day. The live marking lane
+# signs in as it, and the school admin above approves the late registers it sends.
 #
 # `all`-scoped rather than `assigned`, unlike a production class teacher: the
 # live specs build a run-unique section per test (live-attendance-register.ts),
