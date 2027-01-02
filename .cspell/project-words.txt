@@ -488,6 +488,7 @@ pathspecs
 sarif
 sheetnames
 ufffd
+wght
 نومبر
 پچھلا
 مہینہ

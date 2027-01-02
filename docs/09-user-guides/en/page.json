@@ -1,0 +1,16 @@
+{
+  "dir": "ltr",
+  "name": "English",
+  "home": "All guides",
+  "title": "SchoolHub guides",
+  "intro": "Pick your job at the school. Each guide shows every step with a picture.",
+  "zoom": "Tap a picture to enlarge it.",
+  "close": "Close",
+  "roles": {
+    "owner": ["Owner and administrator", "Set up the school, staff, students and parents"],
+    "teacher": ["Teacher", "Attendance and exam marks"],
+    "exam-office": ["Exam office and principal", "Run an exam and publish results"],
+    "accountant": ["Accountant", "Bill fees and take payments"],
+    "parent": ["Parent", "Attendance, results, fees and receipts"]
+  }
+}

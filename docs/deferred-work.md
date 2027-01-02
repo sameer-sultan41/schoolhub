@@ -39,6 +39,11 @@ either this file or `project-status.md`.
       `apps/timetable/`; then `timetable/substitutions/substitutions-table.tsx`.
     - Exports: the "Generated" date in `core/exports/tabular.py`.
 - **Student `:enroll` does not check the caller's scope again after its lock** (`StudentViewSet.enroll` in `student_management/views.py`; lesson L203). `enroll_student` locks the student, but the view does not read the row through `get_object()` again, and it checks the capacity-override key on the row loaded before the lock. A student moved to another campus during the wait is still enrolled by a user who can no longer reach them.
+- **User guides (`docs/09-user-guides/`), what is left.**
+  - **The Urdu text is a draft.** A fluent speaker has to check it, then `draft` comes out of
+    `ur/page.json`.
+  - **Only what the pilot journey does is covered.** Bulk parent invitations, leave, corrections, notices, report
+    cards, timetables and refunds need a journey step before they can have a guide (ADR-0078).
 - **A withdrawal or transfer accepts any `effective_date`.** `withdraw_student` and `complete_transfer`
   (`student_management/services.py`) store it as the enrollment's `end_date` unchecked, so a mistyped year is
   saved there and printed as the leaving date on certificates. Transport uses today instead of a date before

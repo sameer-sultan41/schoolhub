@@ -14,10 +14,14 @@
     "lint": "eslint --max-warnings 0",
     "lint:fix": "eslint --fix",
     "typecheck": "tsc --noEmit",
+    "guides:check": "node scripts/build-user-guides.mjs check",
+    "guides:build": "node scripts/build-user-guides.mjs build",
     "test": "echo \"@schoolhub/e2e holds no unit tests — run 'pnpm e2e' for the browser suite\"",
     "clean": "rm -rf .turbo playwright-report test-results .auth *.tsbuildinfo"
   },
   "devDependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/noto-nastaliq-urdu": "^6.0.0",
     "@playwright/test": "^1.62.1",
     "@schoolhub/api-client": "workspace:*",
     "@schoolhub/config": "workspace:*",
@@ -26,6 +30,7 @@
     "@typescript/native": "npm:typescript@^7.0.2",
     "eslint": "^9.39.5",
     "globals": "^17.11.0",
+    "marked": "^18.4.4",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "zod": "^4.4.3"
   }
